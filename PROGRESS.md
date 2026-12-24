@@ -112,14 +112,25 @@ Update this file after every milestone.
   A wireframe figure (white outline, green visor) walks in from the left to a closed
   door, raises its arm to the handle, pulls the door open, and green light fills the
   doorway and spills across the floor while the figure steps toward the light.
-  Timeline 3.5 s; click/tap, Space/Enter or `SKIP →` skips straight to the story lines.
+  Timeline 3.6 s; click/tap, Space/Enter or `SKIP →` skips straight to the story lines.
+  The scene was redrawn in a realistic outlined style: wall and floor gradients,
+  recessed door panels with hinges, a green lever, soft casing glow, light cone,
+  floor spill, cast shadow, dust motes and a slow camera push-in.
+- Rotation pivots: Framer Motion writes `transform-box: fill-box` and
+  `transform-origin: 50% 50%` inline on SVG groups, so limbs and the door panel
+  turned around the wrong point. The `.di-pivot-*` rules in `src/styles/tokens.css`
+  pin the box and each pivot (view-box units) with `!important`. Headless Chrome
+  check: hand centre at (208.0, 143.6) vs lever centre at (212.1, 141.3) in the
+  figure's 300x300 units; the hand overlaps the full lever height. The door panel
+  folds toward its right hinge (closed x 778..941 px, open 929..946 px).
+  Scene runs 3.64 s; SKIP button, Space and click all reach the story in under
+  120 ms; reduced motion skips the door scene. No runtime errors.
 - `StoryIntro.tsx` now waits for the door scene (`doorDone`) before typing the story
   lines and enabling its own Space/Enter handler. With `prefers-reduced-motion: reduce`
   the door scene is skipped and the lines start at once.
-- After the door scene the flow is unchanged: story lines -> `[ ENTER ROOM ]` -> lab.
-  Story line copy and the `ENTER EXPERIENCE` label are still pending (see below).
-- `npm run build` passes. Not verified live in a browser: scene timing, figure
-  proportions and the door swing.
+- After the door scene the flow is unchanged: story lines -> `[ ENTER EXPERIENCE ]` -> lab.
+- `npm run build` passes. Door scene, timing, skips and reduced motion were checked
+  in headless Chrome (desktop 1422x804 and phone 390x844).
 
 ## Pending / known gaps
 
@@ -130,10 +141,11 @@ Update this file after every milestone.
   speed, scanlines + flicker, then official logo reveal.
 - Milestone 7: monitor must expand from the 3D screen into the viewport into the site
   (currently a full-screen fade/scale overlay).
-- Story intro (`StoryIntro.tsx`): copy does not match brief. Brief lines:
+- Story intro (`StoryIntro.tsx`): DONE. Copy now matches the brief:
   `Every great idea starts somewhere.` / `Every programmer starts with a single line.` /
   `Somewhere, a community is building what comes next.` / `Welcome to CODE.`
-  Then reveal an entrance and offer an `ENTER EXPERIENCE` option. Not yet changed.
+  The entrance button reads `[ ENTER EXPERIENCE ]`. The separate door/portal reveal before
+  the button is not built yet.
 - Official logo missing (`public/assets/` has only README.txt); `ClubLogo` uses a
   generated placeholder wordmark.
 - Website blueprint is the existing 9-section site until the Figma export arrives.

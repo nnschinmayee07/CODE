@@ -24,10 +24,10 @@ export const BRAND = {
 };
 
 export const STORY_LINES = [
-  '> ESTABLISHING SECURE LINK TO MLRIT_NODE_01 ...',
-  '> LOCATION: CODE CLUB LAB // DUNDIGAL SECTOR',
-  '> "Every great build begins in a quiet room, behind a single glowing terminal."',
-  '> STEP INSIDE. LOCATE THE DESK. BOOT THE MACHINE.',
+  'Every great idea starts somewhere.',
+  'Every programmer starts with a single line.',
+  'Somewhere, a community is building what comes next.',
+  'Welcome to CODE.',
 ];
 
 export interface VerticalItem {

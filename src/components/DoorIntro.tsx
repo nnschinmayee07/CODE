@@ -375,7 +375,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
 
             {/* Door panel, hinged at its right edge (x = 640) */}
             <motion.g
-              style={{ transformOrigin: '640px 275px', transformBox: 'view-box' }}
+              className="di-pivot di-pivot-door"
               initial={{ scaleX: 1, skewY: 0 }}
               animate={{ scaleX: 0.1, skewY: 2.5 }}
               transition={{ delay: T_DOOR, duration: DOOR_DUR, ease: EASE_IN_OUT }}
@@ -507,7 +507,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
               >
                 {/* Far arm (behind the body) */}
                 <motion.g
-                  style={{ transformOrigin: '126px 92px', transformBox: 'view-box' }}
+                  className="di-pivot di-pivot-arm-far"
                   initial={{ rotate: 14 }}
                   animate={{ rotate: [16, -12, 16, -8, 0] }}
                   transition={{
@@ -522,7 +522,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
 
                 {/* Far leg */}
                 <motion.g
-                  style={{ transformOrigin: '128px 184px', transformBox: 'view-box' }}
+                  className="di-pivot di-pivot-leg-far"
                   initial={{ rotate: 12 }}
                   animate={{ rotate: [12, -12, 12, -8, 0] }}
                   transition={{
@@ -537,7 +537,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
 
                 {/* Near leg */}
                 <motion.g
-                  style={{ transformOrigin: '137px 184px', transformBox: 'view-box' }}
+                  className="di-pivot di-pivot-leg-near"
                   initial={{ rotate: -12 }}
                   animate={{ rotate: [-12, 12, -12, 8, 0] }}
                   transition={{
@@ -581,7 +581,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
 
                 {/* Near arm: walk swing, then reach and pull back */}
                 <motion.g
-                  style={{ transformOrigin: '143px 98px', transformBox: 'view-box' }}
+                  className="di-pivot di-pivot-arm-swing"
                   initial={{ rotate: -10 }}
                   animate={{ rotate: [-10, 10, -10, 6, 0] }}
                   transition={{
@@ -592,7 +592,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                   }}
                 >
                   <motion.g
-                    style={{ transformOrigin: '143px 98px', transformBox: 'view-box' }}
+                    className="di-pivot di-pivot-arm-reach"
                     initial={{ rotate: 0 }}
                     animate={{ rotate: [0, -8, -14.8, -14.8, 2] }}
                     transition={{
@@ -604,7 +604,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                   >
                     <Limb d="M 143 98 L 143 140" w={9.5} />
                     <motion.g
-                      style={{ transformOrigin: '143px 140px', transformBox: 'view-box' }}
+                      className="di-pivot di-pivot-arm-fore"
                       initial={{ rotate: 0 }}
                       animate={{ rotate: [0, -76, -72.2, -72.2, 0] }}
                       transition={{

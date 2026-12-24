@@ -316,7 +316,7 @@ export function StoryIntro({
               animate={{ opacity: 1 }}
               whileTap={{ scale: 0.97 }}
             >
-              <span>[ ENTER ROOM ]</span>
+              <span>[ ENTER EXPERIENCE ]</span>
               <ArrowRight size={15} />
             </motion.button>
 

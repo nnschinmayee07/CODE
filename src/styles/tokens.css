@@ -312,6 +312,36 @@ a {
   animation: blink-cursor 0.95s step-end infinite;
 }
 
+/* Door intro scene: fixed rotation pivots for SVG groups.
+   Framer Motion writes transform-box: fill-box and transform-origin: 50% 50%
+   inline on SVG groups, which turns limbs and the door panel around the wrong
+   point. These rules pin the box and each pivot to its joint (view-box units)
+   with !important. */
+.di-pivot {
+  transform-box: view-box !important;
+}
+.di-pivot-arm-far {
+  transform-origin: 126px 92px !important;
+}
+.di-pivot-leg-far {
+  transform-origin: 128px 184px !important;
+}
+.di-pivot-leg-near {
+  transform-origin: 137px 184px !important;
+}
+.di-pivot-arm-swing {
+  transform-origin: 143px 98px !important;
+}
+.di-pivot-arm-reach {
+  transform-origin: 143px 98px !important;
+}
+.di-pivot-arm-fore {
+  transform-origin: 143px 140px !important;
+}
+.di-pivot-door {
+  transform-origin: 640px 275px !important;
+}
+
 /* Hide custom cursor on touch/coarse devices */
 @media (hover: hover) and (pointer: fine) {
   .has-custom-cursor,
