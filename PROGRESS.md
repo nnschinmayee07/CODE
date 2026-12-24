@@ -1,0 +1,166 @@
+# CODE CLUB // MLRIT — Build Progress
+
+Master record of completed work, architecture, pending tasks and known gaps.
+Update this file after every milestone.
+
+## Milestones
+
+| # | Milestone | Status |
+|---|-----------|--------|
+| 1 | Project reconnaissance | DONE |
+| 2 | Architecture (state machine + module split) | DONE |
+| 3 | Room prototype (modular Three.js lab + pointer-lock look) | DONE — render and logic checked; live walk + mouse capture not seen in the paused preview tab |
+| 4 | WASD + collision (furniture colliders, tuning) | DONE — build and logic checks pass; walk feel not seen live |
+| 5 | Desk interaction (exact prompt, zone tuning) | DONE — build and logic checks pass; HUD not seen live |
+| 6 | Boot + logo reveal (in-monitor boot, exact copy) | PENDING |
+| 7 | Website transition (monitor expands into website) | PENDING |
+| 8 | Actual website from Figma export | BLOCKED (waiting for Figma export + logo + content) |
+| 9 | Animation system + motion polish — blueprint: `ANIMATION_BLUEPRINT.md` | PENDING — starts after M4–M8 are stable |
+| 10 | Responsive + QA | PENDING |
+
+## Architecture (Milestone 2)
+
+- `src/state/experienceMachine.ts` — explicit 9-state machine, pure reducer.
+  States: `INTRO → ROOM_ENTRY → EXPLORATION → DESK_DETECTED → PC_INTERACTION → BOOT_SEQUENCE → LOGO_REVEAL → WEBSITE_TRANSITION → WEBSITE`.
+  `SKIP_TO_WEBSITE` works from every state except `WEBSITE`; `RETURN_TO_ROOM` goes back to `ROOM_ENTRY`.
+  Invalid events are ignored (transition table lookup).
+  Direct access: `/?site` opens the website, `/?room` skips the story intro.
+- `src/App.tsx` — `useReducer(experienceReducer)`; views are `STORY`, `ROOM`, `BOOT`, `SITE`.
+  `RoomExperience` stays mounted across all room phases; `PCBootSequence` stays mounted across boot phases.
+- Room modules (`src/room/`):
+  - `constants.ts` — palette, bounds, desk target, zone radius, focus position, speeds, look limits.
+  - `geometry.ts` — `addEdges`, deep `disposeObject3D`.
+  - `textures.ts` — procedural floor and poster canvas textures.
+  - `crtScreen.ts` — CRT screen canvas + live redraw (diamond, prompt, scanlines).
+  - `buildRoom.ts` — whole lab scene under one root group; `updateAmbient`, `drawCrt`, `setDeskHighlight`, `dispose`.
+  - `lookControls.ts` — pointer-lock mouse look (click canvas to capture, ESC releases), drag fallback for touch/pen, pitch clamp, smooth yaw/pitch.
+  - `movement.ts` — WASD/arrow input, velocity damping, room bounds clamp; ready for colliders in Milestone 4.
+  - `RoomHUD.tsx` — telemetry, reticle, prompts, control guide, touch D-pad.
+- `src/components/RoomExperience.tsx` — renderer + frame loop + state-machine wiring only.
+
+## Milestone 3 changes
+
+- Pointer lock is the main look control. Click the canvas to capture, ESC to release.
+  If Pointer Lock is rejected, the room falls back to drag-to-look automatically.
+- Interaction is proximity-based only (`DESK_ZONE_RADIUS`). Removed the raycast hover
+  that could boot the PC from any distance. Click no longer boots the PC.
+- SPACE boots only in `DESK_DETECTED`, with no movement key held and no residual glide.
+- SPACE always calls `preventDefault()` in the lab, so the page never scrolls.
+- Head-bob, footsteps, server LEDs, steam, particles, beacon pulse and wireframe spin
+  freeze when `prefers-reduced-motion: reduce` is set (checked in JS).
+- Keys release on window blur (no stuck keys).
+- Cleanup on unmount: RAF cancel, all listeners removed, pointer lock exit, scene
+  geometries/materials/textures disposed, renderer disposed, canvas removed.
+- CRT on-desk text now reads `PRESS SPACE TO POWER ON` (no more click hint).
+
+## Milestone 4 changes (reviewed)
+
+- `src/room/colliders.ts` — `FurnitureCollider` type and `LAB_COLLIDERS` in world X/Z,
+  measured from the meshes in `buildRoom.ts`:
+  - desk box: slab 3.5 x 1.45 at (0, -4.45) -> x -1.75..1.75, z -5.175..-3.725.
+    Legs and desktop items sit inside the slab footprint.
+  - chair circle: centre (0.75, -2.95), r 0.38. Rotated corners reach 0.47 m from the
+    centre; r 0.38 + player 0.34 stops the camera 0.25 m before the nearest corner and
+    keeps the x=0 guide line clear (0.75 > 0.72).
+  - pedestal box: 0.85 x 0.85 at (-3.5, -4.3) -> x -3.925..-3.075, z -4.725..-3.875.
+  - rack box: 0.95 x 2.1 at (5.35, -1.6) -> x 4.875..5.825, z -2.65..-0.55.
+- `src/room/constants.ts` — `MOVE_SPEED` 3.8 -> 3.2 m/s; new `MOVE_ACCEL` 14, `MOVE_DECEL` 16,
+  `PLAYER_RADIUS` 0.34. `ROOM_BOUNDS.minZ` -2.05 -> -6.2: the old front limit stopped the
+  camera 1.7 m before the desk, so the furniture colliders now stop it instead.
+- `src/room/movement.ts` — `createMover(colliders)`; diagonal input is normalized (was up
+  to 1.41x faster); separate accel/brake rates (short 0.13 m glide, stops in 0.27 s so
+  SPACE unlocks quickly); one `colliderPush` helper for box and circle push-out, 5 passes
+  per frame; velocity into a collider is removed so the camera slides and rounds corners;
+  `isGliding()` tests velocity magnitude. `RoomExperience` passes `LAB_COLLIDERS` directly;
+  `buildRoom` is unchanged by collision work.
+- Logic check (temporary esbuild + node script, 44 checks, 60 fps steps): all pass.
+  Key numbers: zone reached at 1.58 s straight from spawn; glide 0.267 s / 0.13 m;
+  straight = diagonal distance 2.997 m; desk front stops at z -3.385; desk side x -2.090;
+  chair stop z -2.230; pedestal z -3.535; rack x 4.535; bounds clamp at z -6.2 / 5.85,
+  x +/-5.1; worst penetration 0.11 mm in the desk-chair wedge (visible limit 2 mm).
+- `npm run build` passes (tsc + vite). Not verified live in a browser: walking feel,
+  mouse look while sliding, and SPACE unlock after stopping.
+
+## Milestone 5 changes
+
+- `src/room/constants.ts` — `DESK_ZONE_RADIUS` 4.25 -> 2.2 m from `DESK_TARGET`. On the
+  centre line the zone now starts at z = -2.32 (was z = -0.25), so the visitor must walk
+  onto the beacon ring / desk front. The beacon centre (z = -2.6) and the desk front
+  (z = -3.385) are inside; the room centre, the old z = -1.0 trigger line and the right
+  aisle are outside. Desk side centre is inside, desk side front corner is outside.
+- `src/room/deskZone.ts` — new small module: `deskDistance(position)` and
+  `isAtDesk(position)`. `RoomExperience` uses both for the HUD distance and the
+  DESK_ENTERED / DESK_LEFT detection (same logic as before, now shared and testable).
+- `src/room/RoomHUD.tsx` — DESK_DETECTED prompt copy is now exactly:
+  `YOU FOUND YOUR TERMINAL` (heading line, role=status) and `PRESS SPACE TO POWER ON`
+  (desktop action bar). Old `BOOT TERMINAL` prompt removed. On touch devices the same
+  heading shows above a tappable `TAP TO POWER ON` button, because there is no SPACE key.
+- `src/room/crtScreen.ts` — when the visitor is at the desk the on-desk CRT shows
+  `YOU FOUND YOUR TERMINAL` and a blinking `PRESS SPACE TO POWER ON` (old
+  `[ BOOTING TERMINAL... ]` text removed). Far view still shows `> PRESS SPACE TO POWER ON`.
+- Logic check (temporary esbuild + node script, 33 checks): all pass. Zone enters at
+  2.233 s of straight walking from spawn (z = -2.344, expected -2.320; frame step), still
+  inside at desk front; state machine transitions around the desk unchanged; copy
+  strings verified in `RoomHUD.tsx` and `crtScreen.ts`.
+- `npm run build` passes (tsc + vite). Not verified live in a browser: prompt layout and
+  highlight timing at the desk. The M4 zone-entry time of 1.58 s now reads 2.23 s with
+  the 2.2 m radius.
+
+## Intro door scene (added after Milestone 5)
+
+- `src/components/DoorIntro.tsx` — new opening scene shown first in `StoryIntro`.
+  A wireframe figure (white outline, green visor) walks in from the left to a closed
+  door, raises its arm to the handle, pulls the door open, and green light fills the
+  doorway and spills across the floor while the figure steps toward the light.
+  Timeline 3.5 s; click/tap, Space/Enter or `SKIP →` skips straight to the story lines.
+- `StoryIntro.tsx` now waits for the door scene (`doorDone`) before typing the story
+  lines and enabling its own Space/Enter handler. With `prefers-reduced-motion: reduce`
+  the door scene is skipped and the lines start at once.
+- After the door scene the flow is unchanged: story lines -> `[ ENTER ROOM ]` -> lab.
+  Story line copy and the `ENTER EXPERIENCE` label are still pending (see below).
+- `npm run build` passes. Not verified live in a browser: scene timing, figure
+  proportions and the door swing.
+
+## Pending / known gaps
+
+- Milestone 6: boot sequence is still the 2D overlay (`PCBootSequence`) with old log
+  copy. Needs in-monitor CRT boot: `CODE SYSTEMS v1.0`, `Initializing environment... OK`,
+  `Loading creativity........ OK`, `Loading algorithms........ OK`,
+  `Loading community......... OK`, `CODE CLUB // MLRIT`, `SYSTEM READY.`, typewriter
+  speed, scanlines + flicker, then official logo reveal.
+- Milestone 7: monitor must expand from the 3D screen into the viewport into the site
+  (currently a full-screen fade/scale overlay).
+- Story intro (`StoryIntro.tsx`): copy does not match brief. Brief lines:
+  `Every great idea starts somewhere.` / `Every programmer starts with a single line.` /
+  `Somewhere, a community is building what comes next.` / `Welcome to CODE.`
+  Then reveal an entrance and offer an `ENTER EXPERIENCE` option. Not yet changed.
+- Official logo missing (`public/assets/` has only README.txt); `ClubLogo` uses a
+  generated placeholder wordmark.
+- Website blueprint is the existing 9-section site until the Figma export arrives.
+- Content is placeholder until real assets arrive: team names, gallery, social links,
+  contact email, events.
+
+## Animation blueprint (Milestone 9 planning)
+
+Full plan: `code/ANIMATION_BLUEPRINT.md`. Nothing from it is implemented yet.
+
+- Motion language: type-on, scan wipe, hairline draw, phosphor flash, card light.
+  Shared tokens planned in `src/motion/tokens.ts` (mirrored in `tokens.css`).
+- React Bits: only `SpotlightCard` (zero dependencies, TS + plain CSS) is adopted,
+  copied in and restyled to the strict palette. BlurText (needs `motion`) and
+  SplitText (needs GSAP) are rejected to avoid a second animation library.
+  Particles, GridScan and cursor components are rejected as unnecessary.
+- Scroll system: Lenis stays the only smooth-scroll engine. Framer Motion
+  `useScroll` + `useTransform` reads native scroll; one `useLenis` context will
+  replace `scrollIntoView({behavior:'smooth'})` in Navbar and Hero.
+- Horizontal Events rail, Resources cards, Team profile cards and Gallery strip
+  wait for the Figma export; current structures stay and get the animation layer.
+- Baseline gaps found during inspection: `CustomCursor` re-renders on every
+  `mousemove`, Hero canvas runs off-screen and for reduced motion, marquee is not
+  tied to scroll or focus pause, no `<MotionConfig reducedMotion="user">`.
+
+## Notes
+
+- Stack kept: React 19, TypeScript, Vite 6, plain Three.js 0.174, framer-motion,
+  lenis, lucide-react. No new dependencies added.
+- Windows / Git Bash. `npm run build` = `tsc && vite build`.

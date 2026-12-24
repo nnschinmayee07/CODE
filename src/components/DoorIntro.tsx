@@ -1,0 +1,681 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import { BRAND } from '../data/clubData';
+import { sound } from '../utils/sound';
+
+interface DoorIntroProps {
+  // Called when the door scene ends, or immediately when the visitor skips.
+  onFinish: () => void;
+}
+
+const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
+const EASE_IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
+
+// Scene timeline in seconds.
+const T_WALK = 0.45; // figure starts walking in
+const WALK_DUR = 1.05; // figure reaches the door
+const T_REACH = 1.5; // arm rises to the handle (hand on lever at ~2.0 s)
+const REACH_DUR = 1.0; // reach, hold, then pull back
+const T_DOOR = 2.05; // door swings open
+const DOOR_DUR = 0.9;
+const T_LIGHT = 2.1; // doorway light, cone, floor spill, rim light
+const T_STEP = 2.5; // figure steps toward the open door
+const T_FADE = 3.2; // scene fades to black
+const T_DONE = 3.6; // scene ends, story lines start
+
+// Keyframe times (fractions of the animation duration).
+const WALK_T = [0, 0.25, 0.5, 0.75, 1];
+const REACH_T = [0, 0.35, 0.5, 0.68, 1];
+
+// Dust motes that drift in the doorway light.
+const MOTES = [
+  { x: 500, y: 300, r: 1.6, d: 0.0, dur: 1.4 },
+  { x: 540, y: 210, r: 1.2, d: 0.15, dur: 1.5 },
+  { x: 582, y: 340, r: 2.0, d: 0.05, dur: 1.3 },
+  { x: 612, y: 180, r: 1.3, d: 0.3, dur: 1.5 },
+  { x: 470, y: 400, r: 1.5, d: 0.2, dur: 1.4 },
+  { x: 560, y: 404, r: 1.1, d: 0.35, dur: 1.3 },
+  { x: 640, y: 280, r: 1.4, d: 0.1, dur: 1.6 },
+];
+
+// An outlined silhouette limb: a light outline stroke over a black core stroke.
+function Limb({ d, w = 9 }: { d: string; w?: number }) {
+  return (
+    <>
+      <path
+        d={d}
+        fill="none"
+        stroke="rgba(255,255,255,0.82)"
+        strokeWidth={w + 5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={d}
+        fill="none"
+        stroke="#000000"
+        strokeWidth={w}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  );
+}
+
+// Opening scene: a man walks to a closed door, opens it, and green light
+// pours out. Strict palette only (#66FF00, #000000, #FFFFFF). Click, tap,
+// Space/Enter or the SKIP button ends the scene at once.
+export function DoorIntro({ onFinish }: DoorIntroProps) {
+  const doneRef = useRef(false);
+
+  const finish = useCallback(() => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    onFinish();
+  }, [onFinish]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(finish, T_DONE * 1000);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        sound.unlock();
+        finish();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [finish]);
+
+  const handleSkip = () => {
+    sound.unlock();
+    sound.playClick();
+    finish();
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, scale: 1.04 }}
+      transition={{ duration: 0.65, ease: EASE_OUT }}
+      onClick={finish}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 60,
+        background: 'var(--black)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: 'clamp(1.25rem, 3.5vw, 2.75rem)',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Subtle grid backdrop (same motif as the story screen) */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage:
+            'linear-gradient(var(--green-08) 1px, transparent 1px), linear-gradient(90deg, var(--green-08) 1px, transparent 1px)',
+          backgroundSize: '56px 56px',
+          maskImage: 'radial-gradient(circle at 50% 55%, #000 0%, transparent 72%)',
+          WebkitMaskImage: 'radial-gradient(circle at 50% 55%, #000 0%, transparent 72%)',
+          pointerEvents: 'none',
+        }}
+      />
+      <div className="crt-scanlines" style={{ position: 'absolute', inset: 0, opacity: 0.4 }} />
+      <div className="crt-vignette" style={{ position: 'absolute', inset: 0 }} />
+
+      {/* Top Bar */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              background: 'var(--green)',
+              boxShadow: '0 0 12px var(--green)',
+              display: 'inline-block',
+            }}
+          />
+          <span className="mono-label">{BRAND.fullName}</span>
+          <span className="mono-dim" style={{ display: 'inline-block' }}>
+            // {BRAND.roomLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* Scene Stage (8:5, same box as the SVG viewBox) */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flex: 1,
+          minHeight: 0,
+        }}
+      >
+        {/* Slow camera push-in */}
+        <motion.div
+          style={{
+            position: 'relative',
+            width: 'min(92vw, 118vh, 760px)',
+            aspectRatio: '8 / 5',
+          }}
+          initial={{ scale: 1 }}
+          animate={{ scale: 1.035 }}
+          transition={{ duration: T_DONE, ease: 'linear' }}
+        >
+          {/* Room: wall, floor, door casing, light, and the door panel */}
+          <svg
+            viewBox="0 0 800 500"
+            width="100%"
+            height="100%"
+            role="img"
+            aria-label="A man walks to a closed door, opens it, and green light fills the doorway"
+            style={{ position: 'absolute', inset: 0, overflow: 'visible', display: 'block' }}
+          >
+            <defs>
+              <linearGradient id="di-wall" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.10" />
+                <stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.04" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.015" />
+              </linearGradient>
+              <linearGradient id="di-floor" x1="0" y1="430" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.07" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.01" />
+              </linearGradient>
+              <linearGradient id="di-door-panel-fill" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.07" />
+                <stop offset="40%" stopColor="#FFFFFF" stopOpacity="0.02" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <radialGradient id="di-bloom" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#66FF00" stopOpacity="0.32" />
+                <stop offset="55%" stopColor="#66FF00" stopOpacity="0.10" />
+                <stop offset="100%" stopColor="#66FF00" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="di-door-light" cx="58%" cy="46%" r="72%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+                <stop offset="30%" stopColor="#FFFFFF" stopOpacity="0.82" />
+                <stop offset="55%" stopColor="#66FF00" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#66FF00" stopOpacity="0.35" />
+              </radialGradient>
+              <linearGradient id="di-cone" x1="0" y1="110" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#66FF00" stopOpacity="0.24" />
+                <stop offset="45%" stopColor="#66FF00" stopOpacity="0.10" />
+                <stop offset="100%" stopColor="#66FF00" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="di-spill" x1="0" y1="430" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#66FF00" stopOpacity="0.55" />
+                <stop offset="60%" stopColor="#66FF00" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#66FF00" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="di-edge" x1="621" y1="0" x2="638" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#66FF00" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.95" />
+              </linearGradient>
+              <linearGradient id="di-beam" x1="0" y1="110" x2="0" y2="500" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <filter id="di-glow" x="-30%" y="-20%" width="160%" height="140%">
+                <feGaussianBlur stdDeviation="8" />
+              </filter>
+            </defs>
+
+            {/* Wall and floor */}
+            <rect x="0" y="0" width="800" height="430" fill="url(#di-wall)" />
+            <rect x="0" y="430" width="800" height="70" fill="url(#di-floor)" />
+            {/* Baseboard */}
+            <rect x="0" y="414" width="800" height="16" fill="#FFFFFF" fillOpacity="0.035" />
+            <line x1="0" y1="430" x2="800" y2="430" stroke="#FFFFFF" strokeOpacity="0.2" strokeWidth="1.2" />
+            <line x1="0" y1="414" x2="800" y2="414" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="1" />
+
+            {/* Soft green bloom around the doorway (shows once the door opens) */}
+            <motion.ellipse
+              cx="554"
+              cy="290"
+              rx="230"
+              ry="250"
+              fill="url(#di-bloom)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.9 }}
+              transition={{ delay: T_LIGHT, duration: 0.7, ease: EASE_OUT }}
+            />
+
+            {/* Volumetric light cone from the doorway across the floor */}
+            <motion.polygon
+              points="472,112 636,112 790,500 318,500"
+              fill="url(#di-cone)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.85 }}
+              transition={{ delay: T_LIGHT + 0.05, duration: 0.75, ease: EASE_OUT }}
+            />
+            {/* Two faint light shafts */}
+            <motion.polygon
+              points="490,116 520,116 392,500 300,500"
+              fill="url(#di-beam)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.7 }}
+              transition={{ delay: T_LIGHT + 0.15, duration: 0.8, ease: EASE_OUT }}
+            />
+            <motion.polygon
+              points="594,116 622,116 720,500 640,500"
+              fill="url(#di-beam)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.5 }}
+              transition={{ delay: T_LIGHT + 0.2, duration: 0.8, ease: EASE_OUT }}
+            />
+
+            {/* Green light spilling across the floor */}
+            <motion.polygon
+              points="468,430 640,430 800,500 300,500"
+              fill="url(#di-spill)"
+              initial={{ opacity: 0, scaleX: 0.35 }}
+              animate={{ opacity: 1, scaleX: 1 }}
+              style={{ transformOrigin: '554px 430px', transformBox: 'view-box' }}
+              transition={{ delay: T_LIGHT + 0.05, duration: 0.8, ease: EASE_OUT }}
+            />
+
+            {/* Bright doorway behind the door panel */}
+            <motion.rect
+              x="468"
+              y="110"
+              width="172"
+              height="320"
+              fill="url(#di-door-light)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: T_LIGHT + 0.03, duration: 0.5, ease: EASE_OUT }}
+            />
+
+            {/* Door casing: outer glow, outer frame, inner frame */}
+            <motion.rect
+              x="446"
+              y="88"
+              width="216"
+              height="342"
+              fill="none"
+              stroke="#66FF00"
+              strokeWidth="16"
+              filter="url(#di-glow)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.6 }}
+              transition={{ delay: T_LIGHT + 0.05, duration: 0.6, ease: EASE_OUT }}
+            />
+            <motion.rect
+              x="454"
+              y="96"
+              width="200"
+              height="334"
+              fill="none"
+              stroke="#66FF00"
+              strokeWidth="2"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.75 }}
+              transition={{ delay: 0.15, duration: 0.6, ease: EASE_OUT }}
+            />
+            <motion.rect
+              x="468"
+              y="110"
+              width="172"
+              height="320"
+              fill="none"
+              stroke="#66FF00"
+              strokeWidth="3"
+              initial={{ opacity: 0.35 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.15, duration: 0.6, ease: EASE_OUT }}
+            />
+
+            {/* Cast shadow on the floor under the man */}
+            <motion.ellipse
+              cx="430"
+              cy="446"
+              rx="64"
+              ry="13"
+              fill="#000000"
+              initial={{ x: 0, opacity: 0 }}
+              animate={{ x: 18, opacity: 0.62 }}
+              transition={{
+                x: { delay: T_STEP, duration: 0.7, ease: EASE_OUT },
+                opacity: { delay: T_WALK + 0.3, duration: 0.3 },
+              }}
+            />
+
+            {/* Glow of the opening gap along the leading edge of the door */}
+            <motion.rect
+              x="621"
+              y="114"
+              width="16"
+              height="318"
+              fill="url(#di-edge)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.92 }}
+              transition={{ delay: T_DOOR, duration: 0.45, ease: EASE_OUT }}
+            />
+
+            {/* Door panel, hinged at its right edge (x = 640) */}
+            <motion.g
+              style={{ transformOrigin: '640px 275px', transformBox: 'view-box' }}
+              initial={{ scaleX: 1, skewY: 0 }}
+              animate={{ scaleX: 0.1, skewY: 2.5 }}
+              transition={{ delay: T_DOOR, duration: DOOR_DUR, ease: EASE_IN_OUT }}
+            >
+              {/* Panel body */}
+              <rect
+                id="di-door-panel"
+                x="470"
+                y="118"
+                width="170"
+                height="312"
+                fill="#000000"
+                stroke="rgba(255,255,255,0.78)"
+                strokeWidth="2"
+              />
+              {/* Soft sheen across the panel */}
+              <rect x="472" y="120" width="166" height="308" fill="url(#di-door-panel-fill)" />
+              {/* Recessed panels: upper and lower */}
+              <rect
+                x="488"
+                y="138"
+                width="134"
+                height="116"
+                fill="none"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.5"
+              />
+              <rect
+                x="491"
+                y="141"
+                width="128"
+                height="110"
+                fill="none"
+                stroke="rgba(255,255,255,0.08)"
+                strokeWidth="1"
+              />
+              <rect
+                x="488"
+                y="276"
+                width="134"
+                height="136"
+                fill="none"
+                stroke="rgba(255,255,255,0.22)"
+                strokeWidth="1.5"
+              />
+              <rect
+                x="491"
+                y="279"
+                width="128"
+                height="130"
+                fill="none"
+                stroke="rgba(255,255,255,0.08)"
+                strokeWidth="1"
+              />
+              {/* Hinges on the right edge */}
+              <rect x="629" y="152" width="11" height="16" fill="#FFFFFF" fillOpacity="0.28" />
+              <rect x="629" y="270" width="11" height="16" fill="#FFFFFF" fillOpacity="0.28" />
+              <rect x="629" y="396" width="11" height="16" fill="#FFFFFF" fillOpacity="0.28" />
+              {/* Lever backplate and green lever (the hand stops here) */}
+              <rect
+                x="478"
+                y="278"
+                width="22"
+                height="20"
+                rx="2"
+                fill="none"
+                stroke="rgba(255,255,255,0.55)"
+                strokeWidth="1.4"
+              />
+              <rect id="di-lever" x="480" y="284" width="44" height="8" rx="4" fill="#66FF00" />
+              <rect x="484" y="285.5" width="34" height="2" rx="1" fill="#FFFFFF" fillOpacity="0.45" />
+            </motion.g>
+
+            {/* Dust motes in the doorway light */}
+            {MOTES.map((m, i) => (
+              <motion.circle
+                key={i}
+                cx={m.x}
+                cy={m.y}
+                r={m.r}
+                fill="#FFFFFF"
+                initial={{ y: 0, opacity: 0 }}
+                animate={{ y: [0, -12, -34], opacity: [0, 0.75, 0] }}
+                transition={{
+                  delay: T_LIGHT + 0.1 + m.d,
+                  duration: m.dur,
+                  ease: 'easeOut',
+                  times: [0, 0.3, 1],
+                }}
+              />
+            ))}
+          </svg>
+
+          {/* Outlined silhouette of the man: walks in, reaches, steps toward the light */}
+          <motion.div
+            id="di-figure"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: '34.375%',
+              top: '27.36%',
+              width: '40.125%',
+              height: '64.2%',
+            }}
+            initial={{ x: '-70%', opacity: 0 }}
+            animate={{ x: '0%', opacity: 1 }}
+            transition={{
+              x: { delay: T_WALK, duration: WALK_DUR, ease: 'linear' },
+              opacity: { delay: T_WALK, duration: 0.2 },
+            }}
+          >
+            <motion.div
+              style={{ width: '100%', height: '100%' }}
+              initial={{ x: '0%', filter: 'drop-shadow(0px 0px 0px rgba(102,255,0,0))' }}
+              animate={{
+                x: '8%',
+                filter: 'drop-shadow(10px 0px 14px rgba(102,255,0,0.6))',
+              }}
+              transition={{
+                x: { delay: T_STEP, duration: 0.7, ease: EASE_OUT },
+                filter: { delay: T_LIGHT + 0.1, duration: 0.6, ease: EASE_OUT },
+              }}
+            >
+              <svg
+                viewBox="0 0 300 300"
+                width="100%"
+                height="100%"
+                style={{ overflow: 'visible', display: 'block' }}
+              >
+                {/* Far arm (behind the body) */}
+                <motion.g
+                  style={{ transformOrigin: '126px 92px', transformBox: 'view-box' }}
+                  initial={{ rotate: 14 }}
+                  animate={{ rotate: [16, -12, 16, -8, 0] }}
+                  transition={{
+                    delay: T_WALK,
+                    duration: WALK_DUR,
+                    ease: 'easeInOut',
+                    times: WALK_T,
+                  }}
+                >
+                  <Limb d="M 126 92 L 119 150" w={8} />
+                </motion.g>
+
+                {/* Far leg */}
+                <motion.g
+                  style={{ transformOrigin: '128px 184px', transformBox: 'view-box' }}
+                  initial={{ rotate: 12 }}
+                  animate={{ rotate: [12, -12, 12, -8, 0] }}
+                  transition={{
+                    delay: T_WALK,
+                    duration: WALK_DUR,
+                    ease: 'easeInOut',
+                    times: WALK_T,
+                  }}
+                >
+                  <Limb d="M 128 184 L 126 266 L 142 266" w={12} />
+                </motion.g>
+
+                {/* Near leg */}
+                <motion.g
+                  style={{ transformOrigin: '137px 184px', transformBox: 'view-box' }}
+                  initial={{ rotate: -12 }}
+                  animate={{ rotate: [-12, 12, -12, 8, 0] }}
+                  transition={{
+                    delay: T_WALK,
+                    duration: WALK_DUR,
+                    ease: 'easeInOut',
+                    times: WALK_T,
+                  }}
+                >
+                  <Limb d="M 137 184 L 135 266 L 151 266" w={12} />
+                </motion.g>
+
+                {/* Jacket torso */}
+                <path
+                  d="M 118 86 L 136 78 L 154 86 L 158 120 L 150 180 L 124 180 L 116 122 Z"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.82)"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                {/* Collar */}
+                <path
+                  d="M 132 80 L 137 92 L 143 80"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+
+                {/* Neck */}
+                <Limb d="M 134 66 L 137 82" w={9} />
+
+                {/* Head with profile facing the door */}
+                <path
+                  d="M 122 22 C 132 12, 150 14, 156 28 L 156 35 L 164 45 L 157 49 L 158 56 C 155 64, 147 68, 139 68 L 124 68 C 119 58, 118 32, 122 22 Z"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.85)"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+
+                {/* Near arm: walk swing, then reach and pull back */}
+                <motion.g
+                  style={{ transformOrigin: '143px 98px', transformBox: 'view-box' }}
+                  initial={{ rotate: -10 }}
+                  animate={{ rotate: [-10, 10, -10, 6, 0] }}
+                  transition={{
+                    delay: T_WALK,
+                    duration: WALK_DUR,
+                    ease: 'easeInOut',
+                    times: WALK_T,
+                  }}
+                >
+                  <motion.g
+                    style={{ transformOrigin: '143px 98px', transformBox: 'view-box' }}
+                    initial={{ rotate: 0 }}
+                    animate={{ rotate: [0, -8, -14.8, -14.8, 2] }}
+                    transition={{
+                      delay: T_REACH,
+                      duration: REACH_DUR,
+                      ease: 'easeInOut',
+                      times: REACH_T,
+                    }}
+                  >
+                    <Limb d="M 143 98 L 143 140" w={9.5} />
+                    <motion.g
+                      style={{ transformOrigin: '143px 140px', transformBox: 'view-box' }}
+                      initial={{ rotate: 0 }}
+                      animate={{ rotate: [0, -76, -72.2, -72.2, 0] }}
+                      transition={{
+                        delay: T_REACH,
+                        duration: REACH_DUR,
+                        ease: 'easeInOut',
+                        times: REACH_T,
+                      }}
+                    >
+                      <Limb d="M 143 140 L 143 191" w={8.5} />
+                      <circle
+                        id="di-hand"
+                        cx="143"
+                        cy="191"
+                        r="8.5"
+                        fill="#000000"
+                        stroke="rgba(255,255,255,0.85)"
+                        strokeWidth="2.2"
+                      />
+                    </motion.g>
+                  </motion.g>
+                </motion.g>
+              </svg>
+            </motion.div>
+          </motion.div>
+        </motion.div>
+      </div>
+
+      {/* Bottom Bar: hint + skip */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.75rem',
+        }}
+      >
+        <span className="mono-dim">CLICK OR PRESS [SPACE] TO SKIP</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleSkip();
+          }}
+          className="mono-dim"
+          style={{
+            padding: '0.42rem 0.7rem',
+            border: '1px solid var(--white-18)',
+          }}
+        >
+          SKIP →
+        </button>
+      </div>
+
+      {/* Final fade to black before the story lines start */}
+      <motion.div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 5,
+          background: 'var(--black)',
+          pointerEvents: 'none',
+        }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: T_FADE, duration: T_DONE - T_FADE, ease: 'easeIn' }}
+      />
+    </motion.div>
+  );
+}
