@@ -10,7 +10,7 @@ export const BRAND = {
   subTagline:
     'The student-driven engineering, algorithms, AI, systems, and creative coding collective at MLR Institute of Technology, Hyderabad.',
   // Official logo path — drop your supplied file in public/assets/logo.png or update here.
-  logoCandidates: ['/assets/logo.svg', '/assets/logo.png', '/assets/logo.webp'],
+  logoCandidates: ['/assets/logo.png'],
   location: 'MLRIT, Dundigal Police Station Road, Hyderabad - 500043, Telangana, India',
   roomLabel: 'ROOM // CC-LAB-01',
   email: 'codeclub@mlrit.ac.in',
