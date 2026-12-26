@@ -41,6 +41,27 @@ interface RoomExperienceProps {
   onToggleSound: () => void;
 }
 
+const RENDERER_ATTEMPTS: THREE.WebGLRendererParameters[] = [
+  { antialias: true, powerPreference: 'high-performance' },
+  { antialias: true, powerPreference: 'default' },
+  { antialias: false, powerPreference: 'default' },
+  { antialias: false, powerPreference: 'low-power' },
+];
+
+// Create the WebGL renderer with a few fallback settings. Some browsers and
+// GPU drivers reject one set of attributes but accept another.
+function createLabRenderer(): { renderer: THREE.WebGLRenderer | null; error: string } {
+  let error = '';
+  for (const params of RENDERER_ATTEMPTS) {
+    try {
+      return { renderer: new THREE.WebGLRenderer({ ...params, alpha: false }), error: '' };
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+  return { renderer: null, error: error || 'WebGL 2 is not available in this browser.' };
+}
+
 // React shell for the 3D lab: owns the renderer, the frame loop and the
 // connection to the experience state machine. Scene content lives in src/room/*.
 export function RoomExperience({
@@ -57,7 +78,9 @@ export function RoomExperience({
 }: RoomExperienceProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const moverRef = useRef<Mover | null>(null);
-  const [webglFailed, setWebglFailed] = useState(false);
+  const [webglError, setWebglError] = useState<string | null>(null);
+  const [renderAttempt, setRenderAttempt] = useState(0);
+  const autoRetriedRef = useRef(false);
   const [locked, setLocked] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [activeKeys, setActiveKeys] = useState<MoveKeys>({ ...EMPTY_MOVE_KEYS });
@@ -114,20 +137,34 @@ export function RoomExperience({
     onSkipToSite();
   }, [onSkipToSite]);
 
+  // Manual retry from the 2D fallback screen: remount the 3D scene.
+  const retryRenderer = useCallback(() => {
+    autoRetriedRef.current = false;
+    setWebglError(null);
+    setRenderAttempt((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      setWebglFailed(true);
-      return;
+    const created = createLabRenderer();
+    if (!created.renderer) {
+      setWebglError(created.error);
+      // The GPU process can be busy or restarting; try once more on its own.
+      let retryTimer: number | undefined;
+      if (!autoRetriedRef.current) {
+        autoRetriedRef.current = true;
+        retryTimer = window.setTimeout(() => {
+          setWebglError(null);
+          setRenderAttempt((n) => n + 1);
+        }, 900);
+      }
+      return () => window.clearTimeout(retryTimer);
     }
+    const renderer = created.renderer;
+    setWebglError(null);
+    autoRetriedRef.current = false;
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -333,14 +370,16 @@ export function RoomExperience({
       moverRef.current = null;
       room.dispose(scene);
       renderer.dispose();
+      // Free the GPU context so repeat visits never run out of WebGL contexts.
+      renderer.forceContextLoss();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);
       }
     };
-  }, []);
+  }, [renderAttempt]);
 
   // Graceful 2D fallback if WebGL is unavailable
-  if (webglFailed) {
+  if (webglError !== null) {
     return (
       <div
         style={{
@@ -361,9 +400,17 @@ export function RoomExperience({
         <p style={{ maxWidth: 460, color: 'var(--white-70)' }}>
           You have entered {BRAND.fullName}. Press the button below to boot the lab terminal.
         </p>
-        <button type="button" className="btn-primary" onClick={onFallbackBoot}>
-          [ BOOT TERMINAL ]
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.9rem' }}>
+          <button type="button" className="btn-primary" onClick={onFallbackBoot}>
+            [ BOOT TERMINAL ]
+          </button>
+          <button type="button" className="btn-ghost" onClick={retryRenderer}>
+            [ RETRY 3D LAB ]
+          </button>
+        </div>
+        <span className="mono-dim" style={{ maxWidth: 520 }}>
+          {webglError}
+        </span>
       </div>
     );
   }
