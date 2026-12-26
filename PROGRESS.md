@@ -128,7 +128,7 @@ Update this file after every milestone.
 - `StoryIntro.tsx` now waits for the door scene (`doorDone`) before typing the story
   lines and enabling its own Space/Enter handler. With `prefers-reduced-motion: reduce`
   the door scene is skipped and the lines start at once.
-- After the door scene the flow is unchanged: story lines -> `[ ENTER EXPERIENCE ]` -> lab.
+- Figure redrawn (look pass): hoodie with bunched hood, green collar trim, chest badge,\n  zipper and pocket; green sleeve stripe and cuff; hand with thumb; short hair with a\n  quiff, ear, brow and round glasses; trousers with a crease and sneakers with green\n  soles; far-side limbs dimmed. Far leg moved back so both legs read separately. All\n  animation pivots and the hand centre (143, 191) are unchanged, so the hand still\n  lands on the lever (measured hand centre 722,362 vs lever 730,362 at 2.06 s).\n- After the door scene the flow is unchanged: story lines -> `[ ENTER EXPERIENCE ]` -> lab.
 - `npm run build` passes. Door scene, timing, skips and reduced motion were checked
   in headless Chrome (desktop 1422x804 and phone 390x844).
 

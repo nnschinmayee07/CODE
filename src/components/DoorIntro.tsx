@@ -39,13 +39,14 @@ const MOTES = [
 ];
 
 // An outlined silhouette limb: a light outline stroke over a black core stroke.
-function Limb({ d, w = 9 }: { d: string; w?: number }) {
+// `outline` sets the outline strength (lower for the far-side limbs).
+function Limb({ d, w = 9, outline = 0.85 }: { d: string; w?: number; outline?: number }) {
   return (
     <>
       <path
         d={d}
         fill="none"
-        stroke="rgba(255,255,255,0.82)"
+        stroke={`rgba(255,255,255,${outline})`}
         strokeWidth={w + 5}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -523,10 +524,18 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                     times: WALK_T,
                   }}
                 >
-                  <Limb d="M 126 92 L 119 150" w={8} />
+                  <Limb d="M 126 92 L 123 122 L 118 148" w={12} outline={0.5} />
+                  <circle
+                    cx="117"
+                    cy="154"
+                    r="7"
+                    fill="#000000"
+                    stroke="rgba(255,255,255,0.5)"
+                    strokeWidth="2.2"
+                  />
                 </motion.g>
 
-                {/* Far leg */}
+                {/* Far leg and sneaker (dimmer, behind the near leg) */}
                 <motion.g
                   className="di-pivot di-pivot-leg-far"
                   initial={{ rotate: 12 }}
@@ -538,10 +547,24 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                     times: WALK_T,
                   }}
                 >
-                  <Limb d="M 128 184 L 126 266 L 142 266" w={12} />
+                  <Limb d="M 128 184 L 121 223 L 123 260" w={15} outline={0.5} />
+                  <path
+                    d="M 114 259 L 132 259 C 136 259, 139 262, 142 266 L 142 272 L 112 272 L 112 264 Z"
+                    fill="#000000"
+                    stroke="rgba(255,255,255,0.55)"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M 114 269.5 L 140 269.5"
+                    fill="none"
+                    stroke="rgba(102,255,0,0.55)"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
                 </motion.g>
 
-                {/* Near leg */}
+                {/* Near leg and sneaker */}
                 <motion.g
                   className="di-pivot di-pivot-leg-near"
                   initial={{ rotate: -12 }}
@@ -553,39 +576,170 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                     times: WALK_T,
                   }}
                 >
-                  <Limb d="M 137 184 L 135 266 L 151 266" w={12} />
+                  <Limb d="M 137 184 L 140 222 L 137 260" w={15} />
+                  {/* Trouser crease */}
+                  <path
+                    d="M 131 190 L 133 217"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.3)"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 127 259 L 144 259 C 149 259, 152 263, 155 268 L 155 273 L 124 273 L 124 265 C 124 261, 125 259, 127 259 Z"
+                    fill="#000000"
+                    stroke="rgba(255,255,255,0.88)"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                  />
+                  {/* Green sole and lace detail */}
+                  <path
+                    d="M 128 270 L 153 270"
+                    fill="none"
+                    stroke="#66FF00"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 141 261 L 147 265"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.45)"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
                 </motion.g>
 
-                {/* Jacket torso */}
-                <path
-                  d="M 118 86 L 136 78 L 154 86 L 158 120 L 150 180 L 124 180 L 116 122 Z"
-                  fill="#000000"
-                  stroke="rgba(255,255,255,0.82)"
-                  strokeWidth="2.4"
-                  strokeLinejoin="round"
-                />
-                {/* Collar */}
-                <path
-                  d="M 132 80 L 137 92 L 143 80"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.45)"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-
                 {/* Neck */}
-                <Limb d="M 134 66 L 137 82" w={9} />
-
-                {/* Head with profile facing the door */}
                 <path
-                  d="M 122 22 C 132 12, 150 14, 156 28 L 156 35 L 164 45 L 157 49 L 158 56 C 155 64, 147 68, 139 68 L 124 68 C 119 58, 118 32, 122 22 Z"
+                  d="M 135 65 L 150 66 L 152 86 L 130 88 Z"
                   fill="#000000"
-                  stroke="rgba(255,255,255,0.85)"
-                  strokeWidth="2.4"
+                  stroke="rgba(255,255,255,0.8)"
+                  strokeWidth="2"
                   strokeLinejoin="round"
                 />
 
-                {/* Near arm: walk swing, then reach and pull back */}
+                {/* Hoodie torso */}
+                <path
+                  d="M 129 82 C 139 79, 151 80, 158 87 L 162 102 C 160 124, 158 152, 156 178 L 118 181 C 116 152, 116 112, 121 95 C 123 89, 126 85, 129 82 Z"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.88)"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                {/* Bunched hood behind the neck */}
+                <path
+                  d="M 126 84 C 118 86, 113 93, 115 102 C 120 100, 125 95, 130 88 Z"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.72)"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                {/* Collar trim in club green, chest light, zipper, pocket and hem */}
+                <path
+                  d="M 135 85 C 141 89, 149 89, 154 85"
+                  fill="none"
+                  stroke="#66FF00"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 158 90 L 161 102 C 159 126, 157 152, 155 176"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.14)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 153 88 C 152 118, 151 150, 150 176"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.35)"
+                  strokeWidth="1.4"
+                />
+                <circle cx="153" cy="93" r="2" fill="#66FF00" />
+                <path
+                  d="M 145 146 L 157 147 L 156 173 L 144 173"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.3)"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M 120 175.5 L 155 173"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.35)"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                {/* Chest badge */}
+                <rect
+                  x="124"
+                  y="110"
+                  width="9"
+                  height="9"
+                  rx="1.5"
+                  fill="none"
+                  stroke="#66FF00"
+                  strokeWidth="1.8"
+                />
+                <rect x="127" y="113" width="3" height="3" fill="#66FF00" />
+
+                {/* Head: profile facing the door, hair, ear, brow and eye */}
+                <path
+                  d="M 130 36 C 131 24, 140 16, 150 16 C 159 16, 164 23, 164 32 L 164 37 L 169 46 L 163 49 L 164 53 C 163 60, 158 66, 150 68 C 143 69, 135 67, 131 61 C 127 54, 127 44, 130 36 Z"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.88)"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                {/* Short tousled hair with a front quiff */}
+                <path
+                  d="M 131 47 C 126 36, 129 23, 141 16 C 147 12, 155 11, 161 14 C 163 12, 166 12, 166 15 C 167 18, 166 21, 163 22 C 163 24, 163 26, 162 28 C 158 23, 152 21, 146 22 C 140 23, 136 28, 135 34 C 134 39, 134 43, 135 47 Z"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.88)"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M 136 24 C 141 18, 149 15, 156 16"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.3)"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                {/* Ear */}
+                <path
+                  d="M 139 39 C 135 38, 134 44, 136 48 C 137 50, 140 49, 140 46"
+                  fill="#000000"
+                  stroke="rgba(255,255,255,0.72)"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+                {/* Brow, round glasses and eye */}
+                <path
+                  d="M 150 33 L 160 34"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.82)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 150 41 L 141 40"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.7)"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx="155"
+                  cy="41"
+                  r="5.5"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.86)"
+                  strokeWidth="1.8"
+                />
+                <circle cx="156" cy="41" r="1.6" fill="#FFFFFF" fillOpacity="0.9" />
+
+                {/* Near arm: walk swing, then reach for the lever and pull back */}
                 <motion.g
                   className="di-pivot di-pivot-arm-swing"
                   initial={{ rotate: -10 }}
@@ -608,7 +762,7 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                       times: REACH_T,
                     }}
                   >
-                    <Limb d="M 143 98 L 143 140" w={9.5} />
+                    <Limb d="M 143 98 L 143 140" w={12.5} />
                     <motion.g
                       className="di-pivot di-pivot-arm-fore"
                       initial={{ rotate: 0 }}
@@ -620,15 +774,41 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
                         times: REACH_T,
                       }}
                     >
-                      <Limb d="M 143 140 L 143 191" w={8.5} />
+                      <Limb d="M 143 140 L 143 186" w={11} />
+                      {/* Green sleeve stripe and cuff */}
+                      <path
+                        d="M 137.5 169 L 148.5 169"
+                        fill="none"
+                        stroke="#66FF00"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                      />
+                      <rect
+                        x="136.5"
+                        y="174"
+                        width="13"
+                        height="6.5"
+                        rx="2"
+                        fill="#000000"
+                        stroke="rgba(255,255,255,0.85)"
+                        strokeWidth="1.8"
+                      />
                       <circle
                         id="di-hand"
                         cx="143"
                         cy="191"
                         r="8.5"
                         fill="#000000"
-                        stroke="rgba(255,255,255,0.85)"
+                        stroke="rgba(255,255,255,0.88)"
                         strokeWidth="2.2"
+                      />
+                      {/* Thumb knuckle on the leading edge of the hand */}
+                      <path
+                        d="M 146 185 C 152 185, 153 190, 148 193"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.88)"
+                        strokeWidth="2"
+                        strokeLinecap="round"
                       />
                     </motion.g>
                   </motion.g>
