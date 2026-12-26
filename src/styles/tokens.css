@@ -761,7 +761,7 @@ a {
 
 .flat-map {
   display: block;
-  width: min(58vh, 480px, 84vw);
+  width: min(52vh, 460px, 84vw);
   height: auto;
   aspect-ratio: 120 / 140;
   filter: drop-shadow(0 0 40px rgba(102, 255, 0, 0.09));

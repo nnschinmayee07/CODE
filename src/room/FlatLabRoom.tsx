@@ -264,7 +264,7 @@ export function FlatLabRoom({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '4.75rem 1rem 5.5rem',
+          padding: '4.5rem 1rem 8.5rem',
         }}
       >
         <div className="flat-stage" data-zoom={zooming}>
