@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PALETTE } from './constants';
 import { addEdges, disposeObject3D } from './geometry';
-import { createFloorTexture, createPosterTexture } from './textures';
+import { createFloorTexture, createGlowTexture, createPosterTexture } from './textures';
 import { createCrtScreen, drawCrtScreen } from './crtScreen';
 
 export interface RoomBuild {
@@ -135,6 +135,47 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   );
   baseEdge.position.set(0, 0.04, -6.92);
   root.add(baseEdge);
+
+  // Fainter green trim low on the side walls for depth
+  const sideEdgeMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.green,
+    transparent: true,
+    opacity: 0.4,
+  });
+  [-5.93, 5.93].forEach((x) => {
+    const sideEdge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 13.8), sideEdgeMat);
+    sideEdge.position.set(x, 0.03, 0);
+    root.add(sideEdge);
+  });
+
+  // Soft additive light pools on the floor (ceiling lamps + desk glow)
+  const makeLightPool = (
+    tex: THREE.Texture,
+    w: number,
+    d: number,
+    x: number,
+    z: number,
+    opacity: number
+  ) => {
+    const pool = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x, 0.018, z);
+    root.add(pool);
+  };
+  const whiteGlow = createGlowTexture('rgba(255,255,255,0.09)');
+  const greenGlow = createGlowTexture('rgba(102,255,0,0.16)');
+  makeLightPool(whiteGlow, 6.4, 5.2, 0, 2.2, 0.8);
+  makeLightPool(greenGlow, 6.2, 5.4, 0, -1.4, 0.85);
+  makeLightPool(greenGlow, 3.6, 3.2, -0.6, -4.3, 0.5);
 
   // Floor cable trace guiding the visitor from spawn to desk
   const guideLine = new THREE.Mesh(
@@ -331,6 +372,20 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     })
   );
   deskGroup.add(steamPoints);
+
+  // Soft glow where the desk lamp hits the desk top
+  const lampGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.9),
+    new THREE.MeshBasicMaterial({
+      map: createGlowTexture('rgba(255,255,255,0.13)'),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  lampGlow.rotation.x = -Math.PI / 2;
+  lampGlow.position.set(-1.08, 0.842, 0.02);
+  deskGroup.add(lampGlow);
 
   // Minimalist desk lamp
   const lampBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.24), whiteEdgeMat);

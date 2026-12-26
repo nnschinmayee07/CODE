@@ -8,6 +8,8 @@ interface RoomHUDProps {
   phase: RoomPhase;
   locked: boolean;
   touch: boolean;
+  // Top-down 2D lab mode (no WebGL): hides the reticle and swaps the look hint.
+  flat?: boolean;
   distanceMeters: number;
   clockText: string;
   activeKeys: MoveKeys;
@@ -23,6 +25,7 @@ export function RoomHUD({
   phase,
   locked,
   touch,
+  flat = false,
   distanceMeters,
   clockText,
   activeKeys,
@@ -51,94 +54,68 @@ export function RoomHUD({
           pointerEvents: 'none',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.85rem',
-            padding: '0.5rem 0.9rem',
-            border: '1px solid var(--green-40)',
-            background: 'rgba(0, 0, 0, 0.72)',
-            backdropFilter: 'blur(6px)',
-          }}
-        >
-          <span
-            style={{
-              width: 7,
-              height: 7,
-              background: 'var(--green)',
-              boxShadow: '0 0 10px var(--green)',
-            }}
-          />
+        <div className="hud-chip">
+          <span className="story-live-dot" />
           <span className="mono-label">{BRAND.roomLabel}</span>
-          <span
-            className="mono-dim"
-            style={{ borderLeft: '1px solid var(--white-18)', paddingLeft: '0.75rem' }}
-          >
+          <span className="hud-divider" />
+          <span className="mono-dim" style={{ fontVariantNumeric: 'tabular-nums' }}>
             PC: {distanceMeters}m
           </span>
           {clockText && (
-            <span
-              className="mono-dim"
-              style={{ borderLeft: '1px solid var(--white-18)', paddingLeft: '0.75rem' }}
-            >
-              {clockText}
-            </span>
+            <>
+              <span className="hud-divider" />
+              <span className="mono-dim" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {clockText}
+              </span>
+            </>
+          )}
+          {flat && (
+            <>
+              <span className="hud-divider" />
+              <span className="mono-dim" style={{ color: 'var(--green-60)' }}>
+                2D LAB
+              </span>
+            </>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', pointerEvents: 'auto' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', pointerEvents: 'auto' }}>
           <button
             type="button"
             onClick={onToggleSound}
-            className="mono-dim"
+            className="hud-btn"
             aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.5rem 0.75rem',
-              border: '1px solid var(--white-18)',
-              background: 'rgba(0,0,0,0.72)',
-              color: soundEnabled ? 'var(--green)' : 'var(--white-50)',
-            }}
+            style={{ color: soundEnabled ? 'var(--green)' : 'var(--white-50)' }}
           >
             {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
             <span>{soundEnabled ? 'SFX' : 'MUTE'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onSkip}
-            className="mono-dim"
-            style={{
-              padding: '0.5rem 0.85rem',
-              border: '1px solid var(--white-18)',
-              background: 'rgba(0,0,0,0.72)',
-            }}
-          >
+          <button type="button" onClick={onSkip} className="hud-btn">
             SKIP →
           </button>
         </div>
       </div>
 
       {/* Center Reticle */}
-      {!focusing && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: canInteract ? 28 : 10,
-            height: canInteract ? 28 : 10,
-            border: `1.5px solid ${canInteract ? '#66FF00' : 'rgba(255,255,255,0.45)'}`,
-            transition: 'all 0.2s ease',
-            pointerEvents: 'none',
-            boxShadow: canInteract ? '0 0 14px rgba(102,255,0,0.5)' : 'none',
-          }}
-        />
+      {!focusing && !flat && (
+        <div className="hud-reticle" data-active={canInteract} aria-hidden="true">
+          <motion.span
+            className="hud-reticle-pulse"
+            animate={
+              canInteract
+                ? { scale: [1, 1.45], opacity: [0.6, 0] }
+                : { scale: 1, opacity: 0 }
+            }
+            transition={
+              canInteract
+                ? { duration: 1.5, repeat: Infinity, ease: 'easeOut' }
+                : { duration: 0.2 }
+            }
+          />
+          <span className="hud-reticle-frame" />
+          <span className="hud-reticle-core" />
+        </div>
       )}
 
       {/* Contextual Objective / Interact Prompt */}
@@ -159,75 +136,54 @@ export function RoomHUD({
         >
           {canInteract ? (
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ opacity: 0, y: 12, filter: 'blur(4px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '0.6rem',
+                gap: '0.7rem',
               }}
             >
               <span
                 role="status"
-                style={{
-                  padding: '0.5rem 1.1rem',
-                  border: '1px solid var(--green-40)',
-                  background: 'rgba(0, 0, 0, 0.78)',
-                  backdropFilter: 'blur(6px)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.18em',
-                  color: 'var(--green)',
-                  textTransform: 'uppercase',
-                  whiteSpace: 'nowrap',
-                }}
+                className="mono-label"
+                style={{ letterSpacing: '0.22em' }}
               >
                 YOU FOUND YOUR TERMINAL
               </span>
 
               {touch ? (
-                <button
+                <motion.button
                   type="button"
                   onClick={onInteract}
-                  className="btn-primary"
-                  style={{ boxShadow: '0 0 32px rgba(102, 255, 0, 0.5)' }}
+                  className="hud-cta"
+                  whileTap={{ scale: 0.97 }}
                 >
                   <Monitor size={15} />
                   <span>TAP TO POWER ON</span>
-                </button>
+                </motion.button>
               ) : (
-                <div
-                  className="btn-primary"
-                  style={{
-                    boxShadow: '0 0 32px rgba(102, 255, 0, 0.5)',
-                    pointerEvents: 'none',
-                  }}
-                >
+                <div className="hud-cta" style={{ pointerEvents: 'none' }}>
                   <Monitor size={15} />
                   <span>PRESS SPACE TO POWER ON</span>
                 </div>
               )}
             </motion.div>
           ) : (
-            <div
-              style={{
-                padding: '0.6rem 1.15rem',
-                border: '1px solid var(--white-18)',
-                background: 'rgba(0, 0, 0, 0.72)',
-                backdropFilter: 'blur(6px)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.74rem',
-                letterSpacing: '0.14em',
-                color: 'var(--white-85)',
-                textTransform: 'uppercase',
-                pointerEvents: 'none',
-              }}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              className="hud-pill"
+              style={{ pointerEvents: 'none' }}
             >
-              OBJECTIVE: <span style={{ color: 'var(--green)' }}>WALK TO DESK</span> &amp; FIND YOUR
-              TERMINAL
-            </div>
+              <span>
+                OBJECTIVE: <span style={{ color: 'var(--green)' }}>WALK TO DESK</span> &amp; FIND
+                YOUR TERMINAL
+              </span>
+            </motion.div>
           )}
         </div>
       )}
@@ -237,11 +193,11 @@ export function RoomHUD({
         <div
           style={{
             position: 'absolute',
-            bottom: '1.75rem',
-            left: '2rem',
+            bottom: '1.5rem',
+            left: '1.75rem',
             display: 'flex',
             alignItems: 'flex-end',
-            gap: '1rem',
+            gap: '0.9rem',
             pointerEvents: 'none',
           }}
         >
@@ -254,17 +210,14 @@ export function RoomHUD({
             </div>
           </div>
           <div
+            className="hud-btn"
             style={{
-              height: 32,
-              paddingInline: '0.9rem',
-              border: `1px solid ${canInteract ? 'var(--green)' : 'var(--white-30)'}`,
-              background: canInteract ? 'var(--green-14)' : 'rgba(0,0,0,0.72)',
+              height: 30,
+              paddingBlock: 0,
+              pointerEvents: 'none',
+              borderColor: canInteract ? 'var(--green-40)' : 'var(--white-12)',
+              background: canInteract ? 'var(--green-08)' : undefined,
               color: canInteract ? 'var(--green)' : 'var(--white-50)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.68rem',
-              letterSpacing: '0.14em',
             }}
           >
             SPACE // SELECT
@@ -278,13 +231,17 @@ export function RoomHUD({
           className="mono-dim"
           style={{
             position: 'absolute',
-            bottom: '1.75rem',
-            right: '2rem',
+            bottom: '1.6rem',
+            right: '1.75rem',
             pointerEvents: 'none',
             textAlign: 'right',
           }}
         >
-          {locked ? 'MOUSE CAPTURED · ESC TO RELEASE' : 'CLICK TO CAPTURE MOUSE · DRAG TO LOOK'}
+          {flat
+            ? '2D LAB MODE · WASD TO MOVE'
+            : locked
+            ? 'MOUSE CAPTURED · ESC TO RELEASE'
+            : 'CLICK TO CAPTURE MOUSE · DRAG TO LOOK'}
         </div>
       )}
 
@@ -318,7 +275,9 @@ export function RoomHUD({
               <TouchBtn label="D" active={activeKeys.d} onToggle={(p) => onTouchKey('d', p)} />
             </div>
           </div>
-          <span className="mono-dim">DRAG TO LOOK</span>
+          <span className="mono-dim" style={{ paddingBottom: '0.6rem' }}>
+            DRAG TO LOOK
+          </span>
         </div>
       )}
     </>
@@ -327,21 +286,7 @@ export function RoomHUD({
 
 function KeyCap({ label, active }: { label: string; active: boolean }) {
   return (
-    <div
-      style={{
-        width: 32,
-        height: 32,
-        border: `1px solid ${active ? 'var(--green)' : 'var(--white-30)'}`,
-        background: active ? 'var(--green)' : 'rgba(0,0,0,0.72)',
-        color: active ? 'var(--black)' : 'var(--white-85)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.72rem',
-        fontWeight: 700,
-        display: 'grid',
-        placeItems: 'center',
-        transition: 'all 0.12s ease',
-      }}
-    >
+    <div className="hud-key" data-active={active}>
       {label}
     </div>
   );
@@ -359,23 +304,12 @@ function TouchBtn({
   return (
     <button
       type="button"
+      className="hud-touch-btn"
+      data-active={active}
       onPointerDown={() => onToggle(true)}
       onPointerUp={() => onToggle(false)}
       onPointerLeave={() => onToggle(false)}
       onPointerCancel={() => onToggle(false)}
-      style={{
-        width: 48,
-        height: 48,
-        border: `1.5px solid ${active ? 'var(--green)' : 'var(--white-50)'}`,
-        background: active ? 'var(--green)' : 'rgba(0,0,0,0.72)',
-        color: active ? 'var(--black)' : 'var(--white)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.9rem',
-        fontWeight: 700,
-        display: 'grid',
-        placeItems: 'center',
-        userSelect: 'none',
-      }}
     >
       {label}
     </button>

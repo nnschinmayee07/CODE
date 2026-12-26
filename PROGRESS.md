@@ -132,6 +132,34 @@ Update this file after every milestone.
 - `npm run build` passes. Door scene, timing, skips and reduced motion were checked
   in headless Chrome (desktop 1422x804 and phone 390x844).
 
+## UI polish, natural typing and 2D lab mode
+
+- `StoryIntro.tsx` — story lines now type with a human rhythm: 38–84 ms per key with
+  random variation, a short beat on spaces, longer pauses after punctuation, an extra
+  delay on capital letters and an occasional hesitation. Hidden rest-of-line text
+  reserves the layout, so lines never jump while typing. The card is restyled
+  (hairline frame, corner brackets, line numbers, breathing caret, typing progress bar).
+  Headless Chrome key-interval sample: 89, 72, 68, 68, 68, 335, 79, 105, 226, 78, 72,
+  117, 71, 397 ms. Copy unchanged.
+- `RoomHUD.tsx` + `tokens.css` — sleeker HUD: glass chips, hairline buttons, smaller
+  keycaps with press state, dot reticle with an expanding ring at the desk, blur-in
+  prompt. Copy unchanged (`YOU FOUND YOUR TERMINAL`, `PRESS SPACE TO POWER ON`,
+  `TAP TO POWER ON`, objective line, control hints).
+- `crtScreen.ts` — redrawn CRT screen: hairline frame, header row, softer phosphor
+  wash with slight flicker, glowing diamond with orbiting mote, smooth breathing
+  caret, glass glare and lighter scanlines. Same prompt copy.
+- `textures.ts` / `buildRoom.ts` — sleeker wall posters (corner brackets, accent bar,
+  `//` markers), softer floor grid, additive light pools on the floor and desk, faint
+  green trim low on the side walls.
+- `FlatLabRoom.tsx` (new) — playable top-down 2D lab used when WebGL cannot start
+  (after the automatic retry). Reuses the same mover, colliders, desk zone and HUD;
+  WASD/arrow keys or the touch D-pad move the marker, the beacon pulses at the desk,
+  SPACE (or the touch button) starts the zoom and boot, plus `[ BOOT TERMINAL ]` and
+  `[ RETRY 3D LAB ]` buttons. Headless Chrome with WebGL disabled: marker reaches the
+  desk (`PC: 1.6m`, `YOU FOUND YOUR TERMINAL`), SPACE opens the boot overlay, no errors.
+- `RoomExperience.tsx` — retries WebGL with four context settings, retries once on its
+  own, frees the GPU context on unmount, and renders `FlatLabRoom` if WebGL still fails.
+
 ## Pending / known gaps
 
 - Milestone 6: boot sequence is still the 2D overlay (`PCBootSequence`) with old log

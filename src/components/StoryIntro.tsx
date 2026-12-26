@@ -12,6 +12,26 @@ interface StoryIntroProps {
   onToggleSound: () => void;
 }
 
+const TOTAL_CHARS = STORY_LINES.reduce((sum, line) => sum + line.length, 0);
+
+// Natural typing rhythm: fast fingers with small variations, a short beat
+// between words, longer beats after punctuation, and an occasional hesitation.
+function typingDelay(line: string, index: number, instant: boolean): number {
+  if (instant) return 8;
+  const char = line[index];
+  let delay = 38 + Math.random() * 46; // 38-84 ms per key
+  if (char === ' ') delay = 52 + Math.random() * 70; // beat between words
+  if (char === ',' || char === ';' || char === ':') delay += 110 + Math.random() * 90;
+  if (char === '.' || char === '!' || char === '?') delay += 220 + Math.random() * 160;
+  if (char !== char.toLowerCase() && char === char.toUpperCase()) {
+    delay += 28 + Math.random() * 34; // shift key for capitals
+  }
+  if (index > 4 && Math.random() < 0.06) {
+    delay += 130 + Math.random() * 240; // brief human hesitation
+  }
+  return delay;
+}
+
 export function StoryIntro({
   onEnterRoom,
   onSkipToSite,
@@ -28,6 +48,9 @@ export function StoryIntro({
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+  const instantType =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finishDoor = useCallback(() => setDoorDone(true), []);
 
   // Typewriter progression across storyline sentences
@@ -40,22 +63,27 @@ export function StoryIntro({
 
     const currentLine = STORY_LINES[lineIndex];
     if (charIndex < currentLine.length) {
-      const delay = currentLine[charIndex] === '.' ? 55 : 22;
+      const char = currentLine[charIndex];
+      const delay = typingDelay(currentLine, charIndex, instantType);
       const timer = window.setTimeout(() => {
-        setCharIndex((c) => c + 1);
-        if (charIndex % 3 === 0) {
+        if (char !== ' ' && Math.random() < 0.62) {
           sound.playTypeTick();
         }
+        setCharIndex((c) => c + 1);
       }, delay);
       return () => window.clearTimeout(timer);
     }
 
-    const pause = window.setTimeout(() => {
-      setLineIndex((l) => l + 1);
-      setCharIndex(0);
-    }, 340);
-    return () => window.clearTimeout(pause);
-  }, [doorDone, lineIndex, charIndex]);
+    // Short breath between lines, slightly varied so it never feels robotic.
+    const pauseTimer = window.setTimeout(
+      () => {
+        setLineIndex((l) => l + 1);
+        setCharIndex(0);
+      },
+      instantType ? 0 : 420 + Math.random() * 260
+    );
+    return () => window.clearTimeout(pauseTimer);
+  }, [doorDone, lineIndex, charIndex, instantType]);
 
   // Allow Enter or Space to immediately enter room (or finish typing first)
   useEffect(() => {
@@ -88,6 +116,11 @@ export function StoryIntro({
   if (!doorDone) {
     return <DoorIntro onFinish={finishDoor} />;
   }
+
+  const typedChars =
+    STORY_LINES.slice(0, lineIndex).reduce((sum, line) => sum + line.length, 0) +
+    (lineIndex < STORY_LINES.length ? Math.min(charIndex, STORY_LINES[lineIndex].length) : 0);
+  const progress = ready ? 100 : Math.round((typedChars / TOTAL_CHARS) * 100);
 
   return (
     <motion.div
@@ -123,8 +156,8 @@ export function StoryIntro({
       />
 
       {/* Ambient CRT Scanlines & Vignette */}
-      <div className="crt-scanlines" style={{ position: 'absolute', inset: 0, opacity: 0.4 }} />
-      <div className="crt-vignette" style={{ position: 'absolute', inset: 0 }} />
+      <div className="crt-scanlines" style={{ position: 'absolute', inset: 0, opacity: 0.35 }} />
+      <div className="crt-vignette" style={{ position: 'absolute', inset: 0, opacity: 0.85 }} />
 
       {/* Top Bar Telemetry */}
       <div
@@ -138,36 +171,20 @@ export function StoryIntro({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              background: 'var(--green)',
-              boxShadow: '0 0 12px var(--green)',
-              display: 'inline-block',
-            }}
-          />
+          <span className="story-live-dot" />
           <span className="mono-label">{BRAND.fullName}</span>
           <span className="mono-dim" style={{ display: 'inline-block' }}>
             // {BRAND.roomLabel}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
           <button
             type="button"
             onClick={onToggleSound}
-            className="mono-dim"
+            className="hud-btn"
             aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.42rem 0.7rem',
-              border: '1px solid var(--white-18)',
-              color: soundEnabled ? 'var(--green)' : 'var(--white-50)',
-              transition: 'border-color 0.2s ease, color 0.2s ease',
-            }}
+            style={{ color: soundEnabled ? 'var(--green)' : 'var(--white-50)' }}
           >
             {soundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
             <span>{soundEnabled ? 'SFX ON' : 'SFX OFF'}</span>
@@ -180,20 +197,7 @@ export function StoryIntro({
               sound.playClick();
               onSkipToSite();
             }}
-            className="mono-dim"
-            style={{
-              padding: '0.42rem 0.7rem',
-              border: '1px solid var(--white-18)',
-              transition: 'border-color 0.2s ease, color 0.2s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'var(--white)';
-              e.currentTarget.style.color = 'var(--white)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'var(--white-18)';
-              e.currentTarget.style.color = 'var(--white-50)';
-            }}
+            className="hud-btn"
           >
             SKIP INTRO →
           </button>
@@ -211,88 +215,40 @@ export function StoryIntro({
           paddingBlock: '2rem',
         }}
       >
-        <div
-          style={{
-            border: '1px solid var(--green-24)',
-            background: 'rgba(0, 0, 0, 0.78)',
-            padding: 'clamp(1.5rem, 4vw, 3rem)',
-            position: 'relative',
-            boxShadow: '0 0 60px rgba(102, 255, 0, 0.08)',
-          }}
-        >
+        <div className="story-shell">
           {/* Corner Brackets */}
-          {[
-            { top: -1, left: -1, borderTop: '2px solid var(--green)', borderLeft: '2px solid var(--green)' },
-            { top: -1, right: -1, borderTop: '2px solid var(--green)', borderRight: '2px solid var(--green)' },
-            { bottom: -1, left: -1, borderBottom: '2px solid var(--green)', borderLeft: '2px solid var(--green)' },
-            { bottom: -1, right: -1, borderBottom: '2px solid var(--green)', borderRight: '2px solid var(--green)' },
-          ].map((pos, i) => (
-            <span
-              key={i}
-              aria-hidden="true"
-              style={{ position: 'absolute', width: 16, height: 16, ...pos }}
-            />
-          ))}
+          <span aria-hidden="true" className="story-corner story-corner-tl" />
+          <span aria-hidden="true" className="story-corner story-corner-tr" />
+          <span aria-hidden="true" className="story-corner story-corner-bl" />
+          <span aria-hidden="true" className="story-corner story-corner-br" />
 
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              paddingBottom: '1rem',
-              marginBottom: '1.5rem',
-              borderBottom: '1px solid var(--white-12)',
-            }}
-          >
-            <span className="mono-dim">[ LOG // ENTRY_SEQUENCE ]</span>
-            <span className="mono-label">STATUS: {ready ? 'READY' : 'STREAMING'}</span>
+          <div className="story-head">
+            <span className="story-head-label">
+              [ LOG // ENTRY_SEQUENCE ]
+            </span>
+            <span className="story-status" data-ready={ready}>
+              STATUS: {ready ? 'READY' : 'STREAMING'}
+            </span>
           </div>
 
-          <div
-            style={{
-              minHeight: '150px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 'clamp(0.88rem, 1.8vw, 1.08rem)',
-              lineHeight: 1.65,
-            }}
-          >
+          <div className="story-body">
             {STORY_LINES.map((line, idx) => {
               if (idx > lineIndex) return null;
-              const isCurrent = idx === lineIndex;
-              const visibleText = isCurrent ? line.slice(0, charIndex) : line;
-              const isQuote = idx === 2;
-              const isFinal = idx === 3;
+              const isTyping = idx === lineIndex;
+              const visibleText = isTyping ? line.slice(0, charIndex) : line;
+              const hiddenText = isTyping ? line.slice(charIndex) : '';
+              const tone = idx === 3 ? ' final' : idx === 2 ? ' quote' : '';
 
               return (
-                <p
-                  key={idx}
-                  style={{
-                    color: isFinal
-                      ? 'var(--green)'
-                      : isQuote
-                      ? 'var(--white)'
-                      : 'var(--white-70)',
-                    fontWeight: isFinal ? 700 : 400,
-                    textShadow: isFinal ? '0 0 12px rgba(102, 255, 0, 0.35)' : 'none',
-                  }}
-                >
-                  {visibleText}
-                  {isCurrent && !ready && (
-                    <span
-                      className="cursor-blink"
-                      style={{
-                        display: 'inline-block',
-                        width: 9,
-                        height: '1.1em',
-                        background: 'var(--green)',
-                        marginLeft: 4,
-                        verticalAlign: 'text-bottom',
-                      }}
-                    />
-                  )}
+                <p key={idx} className={`story-line${tone}`} aria-label={line}>
+                  <span className="story-line-index" aria-hidden="true">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="story-line-text" aria-hidden="true">
+                    {visibleText}
+                    {hiddenText && <span className="story-ghost">{hiddenText}</span>}
+                    {isTyping && !ready && <span className="type-caret" />}
+                  </span>
                 </p>
               );
             })}
@@ -300,7 +256,7 @@ export function StoryIntro({
 
           <div
             style={{
-              marginTop: '2.25rem',
+              marginTop: '2.1rem',
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
@@ -324,6 +280,10 @@ export function StoryIntro({
               CONTROLS: <strong style={{ color: 'var(--white)' }}>WASD</strong> MOVE ·{' '}
               <strong style={{ color: 'var(--green)' }}>SPACE / CLICK</strong> SELECT PC
             </span>
+          </div>
+
+          <div className="story-progress" aria-hidden="true">
+            <span style={{ width: `${progress}%` }} />
           </div>
         </div>
       </div>

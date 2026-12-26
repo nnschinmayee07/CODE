@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { motion } from 'framer-motion';
-import { Monitor } from 'lucide-react';
-import { BRAND } from '../data/clubData';
 import { sound } from '../utils/sound';
 import type { RoomPhase } from '../state/experienceMachine';
 import {
@@ -27,6 +25,7 @@ import {
   type Mover,
 } from '../room/movement';
 import { RoomHUD } from '../room/RoomHUD';
+import { FlatLabRoom } from '../room/FlatLabRoom';
 
 interface RoomExperienceProps {
   phase: RoomPhase;
@@ -150,6 +149,7 @@ export function RoomExperience({
 
     const created = createLabRenderer();
     if (!created.renderer) {
+      console.warn('3D lab unavailable, switching to 2D lab mode:', created.error);
       setWebglError(created.error);
       // The GPU process can be busy or restarting; try once more on its own.
       let retryTimer: number | undefined;
@@ -378,40 +378,22 @@ export function RoomExperience({
     };
   }, [renderAttempt]);
 
-  // Graceful 2D fallback if WebGL is unavailable
+  // No WebGL after the retry: switch to the playable top-down 2D lab.
   if (webglError !== null) {
     return (
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'var(--black)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '1.5rem',
-          padding: '2rem',
-          textAlign: 'center',
-        }}
-      >
-        <span className="mono-label">[ 2D LAB MODE // WEBGL UNAVAILABLE ]</span>
-        <Monitor size={64} color="#66FF00" />
-        <p style={{ maxWidth: 460, color: 'var(--white-70)' }}>
-          You have entered {BRAND.fullName}. Press the button below to boot the lab terminal.
-        </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.9rem' }}>
-          <button type="button" className="btn-primary" onClick={onFallbackBoot}>
-            [ BOOT TERMINAL ]
-          </button>
-          <button type="button" className="btn-ghost" onClick={retryRenderer}>
-            [ RETRY 3D LAB ]
-          </button>
-        </div>
-        <span className="mono-dim" style={{ maxWidth: 520 }}>
-          {webglError}
-        </span>
-      </div>
+      <FlatLabRoom
+        phase={phase}
+        onReady={onReady}
+        onDeskEntered={onDeskEntered}
+        onDeskLeft={onDeskLeft}
+        onInteract={onInteract}
+        onFocusComplete={onFocusComplete}
+        onFallbackBoot={onFallbackBoot}
+        onSkipToSite={onSkipToSite}
+        onRetry3D={retryRenderer}
+        soundEnabled={soundEnabled}
+        onToggleSound={onToggleSound}
+      />
     );
   }
 
