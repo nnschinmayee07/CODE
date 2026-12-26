@@ -55,7 +55,6 @@ export default function App() {
             onDeskLeft={() => send({ type: 'DESK_LEFT' })}
             onInteract={() => send({ type: 'INTERACT' })}
             onFocusComplete={() => send({ type: 'FOCUS_COMPLETE' })}
-            onFallbackBoot={() => send({ type: 'FALLBACK_BOOT' })}
             onSkipToSite={() => send({ type: 'SKIP_TO_WEBSITE' })}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}

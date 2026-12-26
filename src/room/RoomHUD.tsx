@@ -8,8 +8,6 @@ interface RoomHUDProps {
   phase: RoomPhase;
   locked: boolean;
   touch: boolean;
-  // Top-down 2D lab mode (no WebGL): hides the reticle and swaps the look hint.
-  flat?: boolean;
   distanceMeters: number;
   clockText: string;
   activeKeys: MoveKeys;
@@ -25,7 +23,6 @@ export function RoomHUD({
   phase,
   locked,
   touch,
-  flat = false,
   distanceMeters,
   clockText,
   activeKeys,
@@ -69,14 +66,6 @@ export function RoomHUD({
               </span>
             </>
           )}
-          {flat && (
-            <>
-              <span className="hud-divider" />
-              <span className="mono-dim" style={{ color: 'var(--green-60)' }}>
-                2D LAB
-              </span>
-            </>
-          )}
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', pointerEvents: 'auto' }}>
@@ -98,7 +87,7 @@ export function RoomHUD({
       </div>
 
       {/* Center Reticle */}
-      {!focusing && !flat && (
+      {!focusing && (
         <div className="hud-reticle" data-active={canInteract} aria-hidden="true">
           <motion.span
             className="hud-reticle-pulse"
@@ -237,9 +226,7 @@ export function RoomHUD({
             textAlign: 'right',
           }}
         >
-          {flat
-            ? '2D LAB MODE · WASD TO MOVE'
-            : locked
+          {locked
             ? 'MOUSE CAPTURED · ESC TO RELEASE'
             : 'CLICK TO CAPTURE MOUSE · DRAG TO LOOK'}
         </div>

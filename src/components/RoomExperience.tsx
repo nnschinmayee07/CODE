@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { motion } from 'framer-motion';
+import { RotateCw } from 'lucide-react';
 import { sound } from '../utils/sound';
 import type { RoomPhase } from '../state/experienceMachine';
 import {
@@ -25,7 +26,6 @@ import {
   type Mover,
 } from '../room/movement';
 import { RoomHUD } from '../room/RoomHUD';
-import { FlatLabRoom } from '../room/FlatLabRoom';
 
 interface RoomExperienceProps {
   phase: RoomPhase;
@@ -34,27 +34,52 @@ interface RoomExperienceProps {
   onDeskLeft: () => void;
   onInteract: () => void;
   onFocusComplete: () => void;
-  onFallbackBoot: () => void;
   onSkipToSite: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
 }
 
-const RENDERER_ATTEMPTS: THREE.WebGLRendererParameters[] = [
-  { antialias: true, powerPreference: 'high-performance' },
-  { antialias: true, powerPreference: 'default' },
-  { antialias: false, powerPreference: 'default' },
-  { antialias: false, powerPreference: 'low-power' },
+const CONTEXT_ATTEMPTS: WebGLContextAttributes[] = [
+  { alpha: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false },
+  { alpha: false, antialias: true, powerPreference: 'default', failIfMajorPerformanceCaveat: false },
+  { alpha: false, antialias: false, powerPreference: 'default', failIfMajorPerformanceCaveat: false },
+  { alpha: false, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false },
 ];
 
-// Create the WebGL renderer with a few fallback settings. Some browsers and
-// GPU drivers reject one set of attributes but accept another.
+// Ask the browser for a WebGL 2 context ourselves. This lets us try several
+// attribute sets and read the real reason from webglcontextcreationerror when
+// all of them fail. The context is then handed to Three.js.
 function createLabRenderer(): { renderer: THREE.WebGLRenderer | null; error: string } {
   let error = '';
-  for (const params of RENDERER_ATTEMPTS) {
+  for (const attributes of CONTEXT_ATTEMPTS) {
+    const canvas = document.createElement('canvas');
+    let status = '';
+    const onCreationError = (event: Event) => {
+      const message = (event as WebGLContextEvent).statusMessage;
+      if (message) status = message;
+    };
+    canvas.addEventListener('webglcontextcreationerror', onCreationError, false);
+    let context: WebGL2RenderingContext | null = null;
     try {
-      return { renderer: new THREE.WebGLRenderer({ ...params, alpha: false }), error: '' };
+      context = canvas.getContext('webgl2', attributes) as WebGL2RenderingContext | null;
     } catch (cause) {
+      status = cause instanceof Error ? cause.message : String(cause);
+    }
+    canvas.removeEventListener('webglcontextcreationerror', onCreationError, false);
+    if (!context) {
+      error = status || error || 'WebGL 2 is not available in this browser.';
+      continue;
+    }
+    try {
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        context: context as unknown as WebGLRenderingContext,
+        alpha: false,
+        antialias: attributes.antialias,
+      });
+      return { renderer, error: '' };
+    } catch (cause) {
+      context.getExtension('WEBGL_lose_context')?.loseContext();
       error = cause instanceof Error ? cause.message : String(cause);
     }
   }
@@ -70,7 +95,6 @@ export function RoomExperience({
   onDeskLeft,
   onInteract,
   onFocusComplete,
-  onFallbackBoot,
   onSkipToSite,
   soundEnabled,
   onToggleSound,
@@ -136,12 +160,33 @@ export function RoomExperience({
     onSkipToSite();
   }, [onSkipToSite]);
 
-  // Manual retry from the 2D fallback screen: remount the 3D scene.
+  // Manual retry from the WebGL error screen: remount the 3D scene.
   const retryRenderer = useCallback(() => {
     autoRetriedRef.current = false;
     setWebglError(null);
     setRenderAttempt((n) => n + 1);
   }, []);
+
+  // While the WebGL error card is visible, rebuild the lab as soon as the tab
+  // gets focus again (the GPU process may have recovered).
+  useEffect(() => {
+    if (webglError === null) return;
+    const retry = () => {
+      if (document.visibilityState === 'hidden') return;
+      autoRetriedRef.current = false;
+      setWebglError(null);
+      setRenderAttempt((n) => n + 1);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') retry();
+    };
+    window.addEventListener('focus', retry);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', retry);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [webglError]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -149,7 +194,7 @@ export function RoomExperience({
 
     const created = createLabRenderer();
     if (!created.renderer) {
-      console.warn('3D lab unavailable, switching to 2D lab mode:', created.error);
+      console.warn('3D lab unavailable:', created.error);
       setWebglError(created.error);
       // The GPU process can be busy or restarting; try once more on its own.
       let retryTimer: number | undefined;
@@ -177,6 +222,19 @@ export function RoomExperience({
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
     container.appendChild(canvas);
+
+    // Rebuild the lab if the GPU resets or drops the WebGL context.
+    let contextLostTimer: number | undefined;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      console.warn('3D lab WebGL context lost; rebuilding the scene.');
+      setWebglError('WebGL context lost. The GPU reset or ran out of memory.');
+      contextLostTimer = window.setTimeout(() => {
+        setWebglError(null);
+        setRenderAttempt((n) => n + 1);
+      }, 1200);
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(PALETTE.black);
@@ -369,6 +427,8 @@ export function RoomExperience({
       look.dispose();
       moverRef.current = null;
       room.dispose(scene);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      window.clearTimeout(contextLostTimer);
       renderer.dispose();
       // Free the GPU context so repeat visits never run out of WebGL contexts.
       renderer.forceContextLoss();
@@ -378,22 +438,82 @@ export function RoomExperience({
     };
   }, [renderAttempt]);
 
-  // No WebGL after the retry: switch to the playable top-down 2D lab.
+  // No WebGL: the lab is 3D only, so show a recovery card with a retry.
   if (webglError !== null) {
     return (
-      <FlatLabRoom
-        phase={phase}
-        onReady={onReady}
-        onDeskEntered={onDeskEntered}
-        onDeskLeft={onDeskLeft}
-        onInteract={onInteract}
-        onFocusComplete={onFocusComplete}
-        onFallbackBoot={onFallbackBoot}
-        onSkipToSite={onSkipToSite}
-        onRetry3D={retryRenderer}
-        soundEnabled={soundEnabled}
-        onToggleSound={onToggleSound}
-      />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.4 }}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 55,
+          background: 'var(--black)',
+          overflow: 'hidden',
+          display: 'grid',
+          placeItems: 'center',
+          padding: 'clamp(1.1rem, 4vw, 3rem)',
+        }}
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'radial-gradient(circle at 50% 42%, rgba(102, 255, 0, 0.10), transparent 56%)',
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          className="crt-vignette"
+          style={{ position: 'absolute', inset: 0, opacity: 0.5, pointerEvents: 'none' }}
+        />
+
+        <motion.section
+          role="alert"
+          className="gl-error"
+          initial={{ y: 18, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <span className="gl-error-scan" aria-hidden="true" />
+          <div className="gl-error-head">
+            <span className="story-live-dot" />
+            <span className="mono-label">3D LAB // DISPLAY OFFLINE</span>
+            <span className="gl-error-code mono-dim">CC-LAB-01</span>
+          </div>
+          <h2>WEBGL COULD NOT START</h2>
+          <p>
+            The lab is 3D and needs WebGL to render. In your browser settings, turn on{' '}
+            <strong>“Use graphics acceleration when available”</strong>, relaunch the
+            browser, then retry. If it still fails, open this page in Chrome, Edge, or
+            Firefox with hardware acceleration on.
+          </p>
+          <div className="gl-error-detail">
+            <span style={{ color: 'var(--white-50)' }}>ERR //</span> {webglError}
+          </div>
+          <div className="gl-error-actions">
+            <motion.button
+              type="button"
+              onClick={retryRenderer}
+              className="hud-cta gl-error-cta"
+              whileTap={{ scale: 0.97 }}
+            >
+              <RotateCw size={14} />
+              <span>RETRY 3D LAB</span>
+            </motion.button>
+            <button type="button" onClick={handleSkip} className="hud-btn">
+              SKIP TO WEBSITE →
+            </button>
+          </div>
+          <div className="gl-error-foot">
+            TIP // CHECK chrome://gpu — WEBGL SHOULD READ “HARDWARE ACCELERATED”
+          </div>
+        </motion.section>
+      </motion.div>
     );
   }
 

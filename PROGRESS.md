@@ -151,14 +151,15 @@ Update this file after every milestone.
 - `textures.ts` / `buildRoom.ts` — sleeker wall posters (corner brackets, accent bar,
   `//` markers), softer floor grid, additive light pools on the floor and desk, faint
   green trim low on the side walls.
-- `FlatLabRoom.tsx` (new) — playable top-down 2D lab used when WebGL cannot start
-  (after the automatic retry). Reuses the same mover, colliders, desk zone and HUD;
-  WASD/arrow keys or the touch D-pad move the marker, the beacon pulses at the desk,
-  SPACE (or the touch button) starts the zoom and boot, plus `[ BOOT TERMINAL ]` and
-  `[ RETRY 3D LAB ]` buttons. Headless Chrome with WebGL disabled: marker reaches the
-  desk (`PC: 1.6m`, `YOU FOUND YOUR TERMINAL`), SPACE opens the boot overlay, no errors.
-- `RoomExperience.tsx` — retries WebGL with four context settings, retries once on its
-  own, frees the GPU context on unmount, and renders `FlatLabRoom` if WebGL still fails.
+- Room mode is 3D only. The top-down 2D lab (`FlatLabRoom`) was removed because the
+  experience must always be the first-person 3D room.
+- `RoomExperience.tsx` — creates the WebGL 2 context itself with four attribute sets
+  and reads `webglcontextcreationerror` for the real reason, retries once on its own,
+  rebuilds on context loss, frees the GPU context on unmount, and rebuilds when the tab
+  gets focus again. If WebGL still fails it shows a 3D-only recovery card with the
+  error, hardware-acceleration steps, `RETRY 3D LAB` and `SKIP TO WEBSITE`.
+  Headless Chrome with WebGL disabled: recovery card loads, retry re-attempts, no
+  exceptions. WebGL on: 3D room loads as before.
 
 ## Pending / known gaps
 
