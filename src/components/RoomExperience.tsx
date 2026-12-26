@@ -15,11 +15,19 @@ import {
   FOV_DESKTOP,
   FOV_NARROW,
   PALETTE,
+  SIT_LOOK,
+  SIT_POSITION,
   SPAWN_POSITION,
 } from '../room/constants';
 import { buildRoom, LAB_PROPS, type LabPropId } from '../room/buildRoom';
 import { LAB_COLLIDERS } from '../room/colliders';
-import { deskDistance, isAtDesk } from '../room/deskZone';
+import {
+  DESK_TARGETS,
+  deskDistance,
+  isAtDesk,
+  type DeskStep,
+  type DeskTargetId,
+} from '../room/deskZone';
 import { createLookControls } from '../room/lookControls';
 import {
   createMover,
@@ -42,6 +50,11 @@ interface RoomExperienceProps {
   soundEnabled: boolean;
   onToggleSound: () => void;
 }
+
+// View direction when the visitor sits in the desk chair, facing the CRT.
+const SIT_DIR = SIT_LOOK.clone().sub(SIT_POSITION);
+const SIT_YAW = Math.atan2(-SIT_DIR.x, -SIT_DIR.z);
+const SIT_PITCH = Math.asin(SIT_DIR.y / SIT_DIR.length());
 
 const CONTEXT_ATTEMPTS: WebGLContextAttributes[] = [
   { alpha: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false },
@@ -116,6 +129,13 @@ export function RoomExperience({
   const [aimedProp, setAimedProp] = useState<LabPropId | null>(null);
   const aimedRef = useRef<LabPropId | null>(null);
   const triggerAimedRef = useRef<() => void>(() => {});
+  const [aimedDesk, setAimedDesk] = useState<DeskTargetId | null>(null);
+  const aimedDeskRef = useRef<DeskTargetId | null>(null);
+  const [deskStep, setDeskStep] = useState<DeskStep>('APPROACH');
+  const deskStepRef = useRef<DeskStep>('APPROACH');
+  const [cpuOn, setCpuOn] = useState(false);
+  const cpuOnRef = useRef(false);
+  const triggerDeskRef = useRef<() => void>(() => {});
 
   // Refs read by the frame loop and event listeners.
   const phaseRef = useRef<RoomPhase>(phase);
@@ -162,6 +182,8 @@ export function RoomExperience({
   const handleTouchKey = useCallback((key: MoveKey, pressed: boolean) => {
     const mover = moverRef.current;
     if (!mover) return;
+    // No walking once the visitor is seated at the terminal.
+    if (pressed && deskStepRef.current !== 'APPROACH') return;
     mover.setKey(key, pressed);
     setActiveKeys({ ...mover.keys });
     if (pressed) sound.unlock();
@@ -169,6 +191,11 @@ export function RoomExperience({
 
   const handlePropInteract = useCallback(() => {
     triggerAimedRef.current();
+  }, []);
+
+  // SPACE key or the touch CTA: run the next step of the desk sequence.
+  const handlePrimaryAction = useCallback(() => {
+    triggerDeskRef.current();
   }, []);
 
   const handleSkip = useCallback(() => {
@@ -272,6 +299,12 @@ export function RoomExperience({
     moverRef.current = mover;
     aimedRef.current = null;
     setAimedProp(null);
+    aimedDeskRef.current = null;
+    setAimedDesk(null);
+    deskStepRef.current = 'APPROACH';
+    setDeskStep('APPROACH');
+    cpuOnRef.current = false;
+    setCpuOn(false);
 
     // Cinematic bloom pipeline. Falls back to direct render if unsupported.
     let composer: EffectComposer | null = null;
@@ -310,12 +343,18 @@ export function RoomExperience({
     let inDeskZone = false;
     let readyFired = false;
     let lastStateUpdate = 0;
+    let sitting = false;
+    let sitProgress = 0;
+    const sitStartPos = new THREE.Vector3();
+    const sitStartLook = new THREE.Vector3();
+    const sitLook = new THREE.Vector3();
 
     // Aim raycast for the interactive room props (click / E to use).
     const raycaster = new THREE.Raycaster();
     raycaster.far = 7.5;
     const screenCenter = new THREE.Vector2(0, 0);
     let aimedNow: LabPropId | null = null;
+    let aimedDeskNow: DeskTargetId | null = null;
     let lastAimCheck = 0;
 
     const setAimed = (next: LabPropId | null) => {
@@ -326,9 +365,30 @@ export function RoomExperience({
       room.setAimedProp(next);
     };
 
+    const setAimedDeskNow = (next: DeskTargetId | null) => {
+      if (next === aimedDeskNow) return;
+      aimedDeskNow = next;
+      aimedDeskRef.current = next;
+      setAimedDesk(next);
+      room.setAimedDesk(next);
+    };
+
     const triggerAimed = () => {
+      if (focusing || sitting || phaseRef.current === 'PC_INTERACTION') return;
+
+      if (inDeskZone) {
+        // Desk sequence: click the chair, then the CPU tower, then the terminal.
+        const deskAim = aimedDeskRef.current;
+        if (deskAim === 'chair' && deskStepRef.current === 'APPROACH') startSit();
+        else if (deskAim === 'cpu' && deskStepRef.current === 'CPU' && !cpuOnRef.current)
+          powerCpu();
+        else if (deskAim === 'terminal' && deskStepRef.current === 'TERMINAL' && cpuOnRef.current)
+          openTerminal();
+        return;
+      }
+
       const id = aimedRef.current;
-      if (!id || focusing || inDeskZone || phaseRef.current === 'PC_INTERACTION') return;
+      if (!id) return;
       sound.unlock();
       room.triggerProp(id);
       if (id === 'rack') sound.playPing();
@@ -346,6 +406,7 @@ export function RoomExperience({
       mover.clear();
       setActiveKeys({ ...mover.keys });
       setAimed(null);
+      setAimedDeskNow(null);
       focusStartPos.copy(camera.position);
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
       focusStartLook.copy(camera.position).add(forward.multiplyScalar(4));
@@ -354,6 +415,61 @@ export function RoomExperience({
       sound.playClick();
     };
     startFocusRef.current = startFocus;
+
+    // Desk sequence: sit in the chair -> power on the CPU -> open the terminal.
+    const startSit = () => {
+      if (phaseRef.current !== 'DESK_DETECTED' || sitting || focusing) return;
+      if (deskStepRef.current !== 'APPROACH') return;
+      sitting = true;
+      sitProgress = 0;
+      deskStepRef.current = 'SIT';
+      setDeskStep('SIT');
+      look.enabled = false;
+      mover.clear();
+      setActiveKeys({ ...mover.keys });
+      setAimed(null);
+      setAimedDeskNow(null);
+      sitStartPos.copy(camera.position);
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      sitStartLook.copy(camera.position).add(forward.multiplyScalar(4));
+      room.setDeskHighlight(true);
+      sound.unlock();
+      sound.playSwitch();
+    };
+
+    const powerCpu = () => {
+      if (cpuOnRef.current || focusing || phaseRef.current !== 'DESK_DETECTED') return;
+      if (deskStepRef.current !== 'CPU') return;
+      cpuOnRef.current = true;
+      setCpuOn(true);
+      room.setCpuPower(true);
+      deskStepRef.current = 'TERMINAL';
+      setDeskStep('TERMINAL');
+      setAimedDeskNow(null);
+      sound.unlock();
+      sound.playPowerOn();
+    };
+
+    const openTerminal = () => {
+      if (focusing || phaseRef.current !== 'DESK_DETECTED') return;
+      if (deskStepRef.current !== 'TERMINAL' || !cpuOnRef.current) return;
+      room.setTerminalOpen(true);
+      callbacksRef.current.onInteract();
+    };
+
+    // SPACE (desktop) and the HUD button (touch) run the next step of the sequence.
+    const triggerPrimary = () => {
+      if (focusing || sitting || phaseRef.current !== 'DESK_DETECTED') return;
+      const step = deskStepRef.current;
+      if (step === 'APPROACH') {
+        if (!mover.isPressed() && !mover.isGliding()) startSit();
+      } else if (step === 'CPU') {
+        powerCpu();
+      } else if (step === 'TERMINAL') {
+        openTerminal();
+      }
+    };
+    triggerDeskRef.current = triggerPrimary;
 
     const onKeyDown = (e: KeyboardEvent) => {
       // SPACE must never scroll the page while in the lab.
@@ -383,7 +499,7 @@ export function RoomExperience({
           !mover.isGliding()
         ) {
           sound.unlock();
-          callbacksRef.current.onInteract();
+          triggerPrimary();
         }
       }
     };
@@ -434,8 +550,8 @@ export function RoomExperience({
       room.updateAmbient(elapsed, dt, reducedMotion);
 
       const phaseNow = phaseRef.current;
-      const highlighting = focusing || phaseNow === 'PC_INTERACTION' || inDeskZone;
-      room.drawCrt(elapsed, highlighting);
+      const engaged = focusing || phaseNow === 'PC_INTERACTION';
+      room.drawCrt(elapsed, engaged);
 
       if (focusing) {
         // Smooth camera zoom into the CRT screen
@@ -451,41 +567,94 @@ export function RoomExperience({
           callbacksRef.current.onFocusComplete();
         }
       } else if (phaseNow !== 'PC_INTERACTION') {
-        // WASD movement + first-person look
-        const moving = mover.update(dt, look.yaw, camera.position);
+        const seated = deskStepRef.current !== 'APPROACH';
 
-        if (moving) {
-          bobPhase += dt * 9.5;
-          camera.position.y = EYE_HEIGHT + Math.sin(bobPhase) * 0.032;
-          sound.playFootstep();
+        if (sitting) {
+          // Slide the camera down into the chair seat.
+          sitProgress = Math.min(1, sitProgress + dt * 1.7);
+          const eased =
+            sitProgress < 0.5
+              ? 4 * sitProgress * sitProgress * sitProgress
+              : 1 - Math.pow(-2 * sitProgress + 2, 3) / 2;
+          camera.position.lerpVectors(sitStartPos, SIT_POSITION, eased);
+          sitLook.lerpVectors(sitStartLook, SIT_LOOK, eased);
+          camera.lookAt(sitLook);
+          camera.position.y += Math.sin(elapsed * 9) * 0.004 * (1 - eased);
+
+          if (sitProgress >= 1) {
+            sitting = false;
+            look.setAngles(SIT_YAW, SIT_PITCH);
+            look.enabled = true;
+            deskStepRef.current = 'CPU';
+            setDeskStep('CPU');
+          }
+        } else if (seated) {
+          // Seated at the terminal: look around, no walking.
+          look.update(dt);
+          camera.rotation.y = look.yaw;
+          camera.rotation.x = look.pitch;
+          camera.position.copy(SIT_POSITION);
+          if (!reducedMotion) {
+            camera.position.y += Math.sin(elapsed * 1.6) * 0.004;
+          }
         } else {
-          camera.position.y = THREE.MathUtils.lerp(
-            camera.position.y,
-            EYE_HEIGHT,
-            1 - Math.exp(-dt * 8)
-          );
+          // WASD movement + first-person look
+          const moving = mover.update(dt, look.yaw, camera.position);
+
+          if (moving) {
+            bobPhase += dt * 9.5;
+            camera.position.y = EYE_HEIGHT + Math.sin(bobPhase) * 0.032;
+            sound.playFootstep();
+          } else {
+            camera.position.y = THREE.MathUtils.lerp(
+              camera.position.y,
+              EYE_HEIGHT,
+              1 - Math.exp(-dt * 8)
+            );
+          }
+
+          look.update(dt);
+          camera.rotation.y = look.yaw;
+          camera.rotation.x = look.pitch;
+
+          // Desk zone detection (proximity only; must stand at the workstation)
+          const inZone = isAtDesk(camera.position);
+          if (inZone !== inDeskZone) {
+            inDeskZone = inZone;
+            room.setDeskHighlight(inZone);
+            if (inZone) callbacksRef.current.onDeskEntered();
+            else callbacksRef.current.onDeskLeft();
+          }
         }
 
-        look.update(dt);
-        camera.rotation.y = look.yaw;
-        camera.rotation.x = look.pitch;
-
-        // Desk zone detection (proximity only; must stand at the workstation)
-        const dist = deskDistance(camera.position);
-        const inZone = isAtDesk(camera.position);
-        if (inZone !== inDeskZone) {
-          inDeskZone = inZone;
-          room.setDeskHighlight(inZone);
-          if (inZone) callbacksRef.current.onDeskEntered();
-          else callbacksRef.current.onDeskLeft();
-        }
-
-        // Aim pick for interactive props (suppressed inside the desk zone).
+        // Aim pick: room props outside the desk zone; chair, CPU and terminal at the desk.
         if (elapsed - lastAimCheck > 0.05) {
           lastAimCheck = elapsed;
-          if (inDeskZone) {
+          if (sitting) {
             setAimed(null);
+            setAimedDeskNow(null);
+          } else if (inDeskZone) {
+            setAimed(null);
+            camera.updateMatrixWorld();
+            raycaster.setFromCamera(screenCenter, camera);
+            const hits = raycaster.intersectObjects(room.deskInteractables, false);
+            let next: DeskTargetId | null = null;
+            for (const hit of hits) {
+              const id = hit.object.userData.deskId as DeskTargetId | undefined;
+              if (!id) continue;
+              if (seated) {
+                if (id === 'chair') continue;
+                if (id === 'cpu' && cpuOnRef.current) continue;
+                if (id === 'terminal' && !cpuOnRef.current) continue;
+              } else if (id !== 'chair') {
+                continue;
+              }
+              next = id;
+              break;
+            }
+            setAimedDeskNow(next);
           } else {
+            setAimedDeskNow(null);
             camera.updateMatrixWorld();
             raycaster.setFromCamera(screenCenter, camera);
             const hit = raycaster.intersectObjects(room.interactables, false)[0];
@@ -496,7 +665,7 @@ export function RoomExperience({
 
         if (elapsed - lastStateUpdate > 0.12) {
           lastStateUpdate = elapsed;
-          setDistanceMeters(Number(dist.toFixed(1)));
+          setDistanceMeters(Number(deskDistance(camera.position).toFixed(1)));
         }
       }
 
@@ -520,6 +689,8 @@ export function RoomExperience({
       document.removeEventListener('mousedown', onMouseDown);
       motionQuery.removeEventListener('change', onMotionPrefChange);
       triggerAimedRef.current = () => {};
+      triggerDeskRef.current = () => {};
+      aimedDeskRef.current = null;
       look.dispose();
       moverRef.current = null;
       composer?.dispose();
@@ -641,16 +812,18 @@ export function RoomExperience({
 
       <RoomHUD
         phase={phase}
+        deskStep={deskStep}
+        cpuOn={cpuOn}
         locked={locked}
         touch={isTouchDevice}
-        target={aimedProp ? LAB_PROPS[aimedProp] : null}
+        target={aimedProp ? LAB_PROPS[aimedProp] : aimedDesk ? DESK_TARGETS[aimedDesk] : null}
         distanceMeters={distanceMeters}
         clockText={clockText}
         activeKeys={activeKeys}
         soundEnabled={soundEnabled}
         onToggleSound={onToggleSound}
         onSkip={handleSkip}
-        onInteract={onInteract}
+        onInteract={handlePrimaryAction}
         onPropInteract={handlePropInteract}
         onTouchKey={handleTouchKey}
       />

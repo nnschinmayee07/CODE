@@ -21,11 +21,18 @@ export const EYE_HEIGHT = 1.66;
 export const SPAWN_POSITION = new THREE.Vector3(0, EYE_HEIGHT, 4.6);
 
 // Hero workstation target and the radius in which the desk counts as "found".
-// 2.2 m from the CRT: the visitor must stand at the beacon ring or the desk
-// front. On the centre line the zone starts at z = -2.32; the beacon centre is
-// at z = -2.6, the desk front stops the camera at z = -3.385.
+// 2.5 m from the CRT: on the centre line the zone starts at z = -2.02, just
+// before the chair collider stops the camera at z = -2.22. The beacon ring is
+// centred at z = -1.78 in front of the chair.
 export const DESK_TARGET = new THREE.Vector3(0, 1.24, -4.48);
-export const DESK_ZONE_RADIUS = 2.2;
+export const DESK_ZONE_RADIUS = 2.5;
+
+// Desk chair centre (same as the chair mesh and collider) and the seated eye
+// point the camera moves to when the visitor sits down.
+export const CHAIR_X = -0.08;
+export const CHAIR_Z = -2.98;
+export const SIT_POSITION = new THREE.Vector3(CHAIR_X, 1.17, CHAIR_Z - 0.06);
+export const SIT_LOOK = new THREE.Vector3(0, 1.36, -4.26);
 
 // Camera position at the end of the focus move (in front of the CRT screen).
 export const FOCUS_POSITION = new THREE.Vector3(0, 1.37, -3.48);

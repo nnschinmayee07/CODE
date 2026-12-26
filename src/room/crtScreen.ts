@@ -2,11 +2,31 @@ import * as THREE from 'three';
 
 export const CRT_WIDTH = 512;
 export const CRT_HEIGHT = 360;
+
+// 'off'  — CPU has no power; the tube is dark.
+// 'post' — CPU is on; the BIOS self-test types out, then asks to open the terminal.
+// 'link' — the terminal is clicked; CODECLUB-OS starts to open.
+export type CrtMode = 'off' | 'post' | 'link';
+
 export interface CrtScreen {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   texture: THREE.CanvasTexture;
 }
+
+const POST_LINES = [
+  '> POST: POWER ON SELF TEST',
+  'CPU: QUAD-CORE @ 4.2GHZ ....... OK',
+  'MEMORY: 65536 KB .............. OK',
+  'VIDEO: CRT-01 PHOSPHOR ........ OK',
+  'DISK: NODE CC-LAB-01 .......... OK',
+  'TERMINAL LINK ................. READY',
+];
+const POST_LINE_START = 0.2;
+const POST_LINE_STEP = 0.24;
+const POST_LINE_TYPE = 0.2;
+const POST_DONE_AT =
+  POST_LINE_START + (POST_LINES.length - 1) * POST_LINE_STEP + POST_LINE_TYPE + 0.25;
 
 // Create the live animated CRT monitor screen canvas + texture.
 export function createCrtScreen(): CrtScreen {
@@ -14,7 +34,7 @@ export function createCrtScreen(): CrtScreen {
   canvas.width = CRT_WIDTH;
   canvas.height = CRT_HEIGHT;
   const ctx = canvas.getContext('2d')!;
-  drawCrtScreen(ctx, 0, false);
+  drawCrtScreen(ctx, 0, 'off');
   const texture = new THREE.CanvasTexture(canvas);
   texture.minFilter = THREE.LinearFilter;
   return { canvas, ctx, texture };
@@ -23,7 +43,9 @@ export function createCrtScreen(): CrtScreen {
 export function drawCrtScreen(
   ctx: CanvasRenderingContext2D,
   t: number,
-  highlighted: boolean
+  mode: CrtMode = 'off',
+  sincePower = 0,
+  flash = 0
 ): void {
   const w = CRT_WIDTH;
   const h = CRT_HEIGHT;
@@ -32,18 +54,155 @@ export function drawCrtScreen(
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, w, h);
 
+  if (mode === 'off') {
+    drawOff(ctx, w, h, cx);
+  } else if (mode === 'post') {
+    drawPost(ctx, w, h, cx, t, sincePower);
+  } else {
+    drawLink(ctx, w, h, cx, t);
+  }
+
+  // Soft glass glare in the top-left corner
+  const glare = ctx.createLinearGradient(22, 22, 220, 170);
+  glare.addColorStop(0, `rgba(255,255,255,${mode === 'off' ? 0.035 : 0.06})`);
+  glare.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glare;
+  ctx.fillRect(22, 22, w - 44, h - 44);
+
+  // Scanlines
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  for (let y = 0; y < h; y += 3) {
+    ctx.fillRect(0, y, w, 1);
+  }
+
+  // White flash while the terminal opens.
+  if (flash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(0.55, flash * 0.55)})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+function drawOff(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cx: number
+): void {
+  // Dim haze on the dark tube.
+  const haze = ctx.createRadialGradient(cx, 170, 10, cx, 170, 280);
+  haze.addColorStop(0, 'rgba(255,255,255,0.045)');
+  haze.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(22, 22, w - 44, h - 44);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.24)';
+  ctx.font = 'bold 15px "JetBrains Mono", monospace';
+  ctx.fillText('MONITOR STANDBY', cx, 176);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.font = '12px "JetBrains Mono", monospace';
+  ctx.fillText('NO SIGNAL // POWER ON THE CPU', cx, 198);
+  ctx.textAlign = 'left';
+}
+
+function drawPost(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cx: number,
+  t: number,
+  sincePower: number
+): void {
+  const flicker = 0.94 + 0.06 * Math.sin(t * 31) * Math.sin(t * 7.3);
+  const wash = ctx.createRadialGradient(cx, 158, 10, cx, 158, 300);
+  wash.addColorStop(0, `rgba(102,255,0,${0.13 * flicker})`);
+  wash.addColorStop(0.6, 'rgba(102,255,0,0.03)');
+  wash.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(102,255,0,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(22, 22, w - 44, h - 44);
+
+  // Header row
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#66FF00';
+  ctx.font = 'bold 15px "JetBrains Mono", monospace';
+  ctx.fillText('CODECLUB-OS BIOS v2.6', 38, 56);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = '13px "JetBrains Mono", monospace';
+  ctx.fillText('MLRIT // LAB-01', w - 38, 56);
+  ctx.strokeStyle = 'rgba(102,255,0,0.32)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(38, 70);
+  ctx.lineTo(w - 38, 70);
+  ctx.stroke();
+
+  // BIOS self-test lines reveal one after another.
+  ctx.textAlign = 'left';
+  ctx.font = '14px "JetBrains Mono", monospace';
+  POST_LINES.forEach((line, i) => {
+    const start = POST_LINE_START + i * POST_LINE_STEP;
+    const progress = Math.max(0, Math.min(1, (sincePower - start) / POST_LINE_TYPE));
+    if (progress <= 0) return;
+    const count = Math.ceil(line.length * progress);
+    ctx.fillStyle = i === 0 ? 'rgba(255,255,255,0.86)' : '#66FF00';
+    ctx.fillText(line.slice(0, count), 40, 104 + i * 25);
+  });
+
+  ctx.textAlign = 'center';
+  if (sincePower >= POST_DONE_AT) {
+    const caret = 0.18 + 0.82 * Math.pow(0.5 + 0.5 * Math.sin(t * 5.2), 1.5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 25px "JetBrains Mono", monospace';
+    ctx.fillText('CPU ONLINE', cx, 270);
+
+    const prompt = 'CLICK THE TERMINAL TO OPEN';
+    ctx.fillStyle = '#66FF00';
+    ctx.font = 'bold 15px "JetBrains Mono", monospace';
+    ctx.fillText(prompt, cx - 6, 302);
+    const width = ctx.measureText(prompt).width;
+    ctx.globalAlpha = caret;
+    ctx.fillRect(cx - 6 + width / 2 + 8, 288, 9, 15);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.font = '12px "JetBrains Mono", monospace';
+    ctx.fillText('SYSTEM: ONLINE  //  NODE: CC-LAB-01', cx, 326);
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.font = '12px "JetBrains Mono", monospace';
+    ctx.fillText('SYSTEM: BOOTING ...', cx, 326);
+  }
+  ctx.textAlign = 'left';
+}
+
+function drawLink(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cx: number,
+  t: number
+): void {
   // Subtle phosphor wash with a soft flicker.
   const flicker = 0.94 + 0.06 * Math.sin(t * 31) * Math.sin(t * 7.3);
   const wash = ctx.createRadialGradient(cx, 158, 10, cx, 158, 300);
-  wash.addColorStop(0, `rgba(102,255,0,${(highlighted ? 0.19 : 0.1) * flicker})`);
+  wash.addColorStop(0, `rgba(102,255,0,${0.19 * flicker})`);
   wash.addColorStop(0.6, 'rgba(102,255,0,0.03)');
   wash.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, w, h);
 
   // Hairline frame
-  ctx.strokeStyle = highlighted ? '#66FF00' : 'rgba(102,255,0,0.4)';
-  ctx.lineWidth = highlighted ? 2.5 : 1.5;
+  ctx.strokeStyle = '#66FF00';
+  ctx.lineWidth = 2.5;
   ctx.strokeRect(22, 22, w - 44, h - 44);
 
   // Header row
@@ -76,7 +235,7 @@ export function drawCrtScreen(
 
   ctx.save();
   ctx.shadowColor = 'rgba(102,255,0,0.75)';
-  ctx.shadowBlur = highlighted ? 18 : 9;
+  ctx.shadowBlur = 18;
   ctx.strokeStyle = '#66FF00';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -119,45 +278,22 @@ export function drawCrtScreen(
   // Smooth breathing caret
   const caret = 0.18 + 0.82 * Math.pow(0.5 + 0.5 * Math.sin(t * 5.2), 1.5);
 
-  if (highlighted) {
-    // Visitor is at the workstation: show the found prompt.
-    ctx.fillStyle = 'rgba(255,255,255,0.86)';
-    ctx.font = 'bold 15px "JetBrains Mono", monospace';
-    ctx.fillText('YOU FOUND YOUR TERMINAL', cx, 270);
+  ctx.fillStyle = 'rgba(255,255,255,0.86)';
+  ctx.font = 'bold 14px "JetBrains Mono", monospace';
+  ctx.fillText('TERMINAL LINKED // WELCOME', cx, 270);
 
-    ctx.fillStyle = '#66FF00';
-    ctx.font = 'bold 16px "JetBrains Mono", monospace';
-    ctx.fillText('PRESS SPACE TO POWER ON', cx - 6, 298);
-    const width = ctx.measureText('PRESS SPACE TO POWER ON').width;
-    ctx.globalAlpha = caret;
-    ctx.fillRect(cx - 6 + width / 2 + 8, 284, 9, 16);
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.fillStyle = '#66FF00';
-    ctx.font = 'bold 16px "JetBrains Mono", monospace';
-    ctx.fillText('PRESS SPACE TO POWER ON', cx - 6, 286);
-    const width = ctx.measureText('PRESS SPACE TO POWER ON').width;
-    ctx.globalAlpha = caret;
-    ctx.fillRect(cx - 6 + width / 2 + 8, 272, 9, 16);
-    ctx.globalAlpha = 1;
-  }
+  const prompt = 'OPENING CODECLUB-OS...';
+  ctx.fillStyle = '#66FF00';
+  ctx.font = 'bold 16px "JetBrains Mono", monospace';
+  ctx.fillText(prompt, cx - 6, 298);
+  const width = ctx.measureText(prompt).width;
+  ctx.globalAlpha = caret;
+  ctx.fillRect(cx - 6 + width / 2 + 8, 284, 9, 16);
+  ctx.globalAlpha = 1;
 
   // Footer
   ctx.fillStyle = 'rgba(255,255,255,0.42)';
   ctx.font = '12px "JetBrains Mono", monospace';
   ctx.fillText('SYSTEM: ONLINE  //  NODE: CC-LAB-01', cx, 328);
   ctx.textAlign = 'left';
-
-  // Soft glass glare in the top-left corner
-  const glare = ctx.createLinearGradient(22, 22, 220, 170);
-  glare.addColorStop(0, 'rgba(255,255,255,0.06)');
-  glare.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = glare;
-  ctx.fillRect(22, 22, w - 44, h - 44);
-
-  // Scanlines
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  for (let y = 0; y < h; y += 3) {
-    ctx.fillRect(0, y, w, 1);
-  }
 }

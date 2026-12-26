@@ -161,6 +161,36 @@ Update this file after every milestone.
   Headless Chrome with WebGL disabled: recovery card loads, retry re-attempts, no
   exceptions. WebGL on: 3D room loads as before.
 
+## Workstation sequence: sit -> power CPU -> open terminal
+
+- `constants.ts` — `DESK_ZONE_RADIUS` 2.2 -> 2.5 m; on the centre line the zone now
+  starts at z = -2.02, just before the chair collider stops the camera at z = -2.22.
+  New `CHAIR_X` (-0.08), `CHAIR_Z` (-2.98), `SIT_POSITION` (-0.08, 1.17, -3.04) and
+  `SIT_LOOK` (0, 1.36, -4.26).
+- `colliders.ts` — chair moved from (0.75, -2.95) to the desk centre (CHAIR_X, CHAIR_Z),
+  radius 0.42. Beacon ring moved in front of the chair (z = -1.78), guide line shortened.
+- `deskZone.ts` — adds `DeskStep` (APPROACH | SIT | CPU | TERMINAL), `DeskTargetId`
+  (chair | cpu | terminal) and `DESK_TARGETS` prompt text.
+- `buildRoom.ts` — chair centred at the desk facing the CRT. CPU tower now has a power
+  button, a front fan that spins when powered, and a green LED strip that stays dark
+  while the CPU is off. Monitor power LED, CRT glow, outline and screen follow the power
+  state. New `deskInteractables` aim boxes (chair, CPU, terminal), `setAimedDesk`,
+  `setCpuPower`, `setTerminalOpen`. While the CPU is off the CRT shows `MONITOR STANDBY`.
+- `crtScreen.ts` — three CRT modes: `off` (standby), `post` (BIOS self-test types out,
+  then `CPU ONLINE` + `CLICK THE TERMINAL TO OPEN`), `link` (terminal clicked:
+  `OPENING CODECLUB-OS...` with a white flash).
+- `lookControls.ts` — new `setAngles(yaw, pitch)` so the view snaps to the CRT after the
+  sit move.
+- `RoomExperience.tsx` — SPACE (or the touch CTA) runs the next step: sit in the chair
+  (camera slides down into the seat, look limits to mouse look), power on the CPU
+  (`sound.playPowerOn()`), then open the terminal (focus move -> PC_INTERACTION ->
+  boot overlay, unchanged). While in the desk zone the reticle aims at the chair, then
+  the CPU tower, then the terminal; E or a captured left click on the aimed object runs
+  the same step. Seated: WASD and touch D-pad are ignored, mouse look stays active.
+- `RoomHUD.tsx` + `tokens.css` — step tracker (`01 SIT`, `02 POWER CPU`, `03 OPEN TERMINAL`),
+  step copy `PRESS SPACE TO SIT IN CHAIR` / `PRESS SPACE TO POWER ON CPU` /
+  `PRESS SPACE TO OPEN TERMINAL` (touch: `TAP TO ...`), and a `CPU: ON/OFF` telemetry chip.
+
 ## Pending / known gaps
 
 - Milestone 6: boot sequence is still the 2D overlay (`PCBootSequence`) with old log

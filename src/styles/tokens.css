@@ -690,6 +690,63 @@ a {
   transform: scale(0.86);
 }
 
+/* Workstation step tracker: sit -> power CPU -> open terminal */
+.hud-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--white-30);
+}
+
+.hud-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.24rem 0.55rem;
+  border: 1px solid var(--white-12);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(10px);
+  color: var(--white-30);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.hud-step-index {
+  color: var(--white-30);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-step[data-state='active'] {
+  color: var(--green);
+  border-color: var(--green-40);
+  background: var(--green-08);
+}
+
+.hud-step[data-state='active'] .hud-step-index {
+  color: var(--green);
+}
+
+.hud-step[data-state='done'] {
+  color: var(--white-50);
+  border-color: var(--white-18);
+}
+
+.hud-step[data-state='done'] .hud-step-index {
+  color: var(--green);
+}
+
+.hud-step-sep {
+  width: 10px;
+  height: 1px;
+  background: var(--white-18);
+}
+
 /* Aimed prop prompt under the reticle */
 .hud-target {
   display: inline-flex;

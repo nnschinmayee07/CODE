@@ -1,14 +1,18 @@
+import { Fragment } from 'react';
 import { motion } from 'framer-motion';
-import { Monitor, Volume2, VolumeX } from 'lucide-react';
+import { Armchair, Cpu, Monitor, Volume2, VolumeX } from 'lucide-react';
 import { BRAND } from '../data/clubData';
 import type { RoomPhase } from '../state/experienceMachine';
+import type { DeskStep } from './deskZone';
 import type { MoveKey, MoveKeys } from './movement';
 
 interface RoomHUDProps {
   phase: RoomPhase;
+  deskStep: DeskStep;
+  cpuOn: boolean;
   locked: boolean;
   touch: boolean;
-  // Prop currently under the reticle (click / E to use).
+  // Prop or desk object currently under the reticle (click / E to use).
   target: { name: string; action: string } | null;
   distanceMeters: number;
   clockText: string;
@@ -21,9 +25,51 @@ interface RoomHUDProps {
   onTouchKey: (key: MoveKey, pressed: boolean) => void;
 }
 
+// Workstation sequence shown in the step tracker and the prompt.
+const DESK_STEPS: { label: string }[] = [
+  { label: 'SIT' },
+  { label: 'POWER CPU' },
+  { label: 'OPEN TERMINAL' },
+];
+
+const STEP_INDEX: Record<DeskStep, number> = {
+  APPROACH: 0,
+  SIT: 0,
+  CPU: 1,
+  TERMINAL: 2,
+};
+
+const PROMPT_COPY: Record<
+  DeskStep,
+  { label: string; desktop: string; touch: string }
+> = {
+  APPROACH: {
+    label: 'YOU FOUND YOUR TERMINAL',
+    desktop: 'PRESS SPACE TO SIT IN CHAIR',
+    touch: 'TAP TO SIT IN CHAIR',
+  },
+  SIT: {
+    label: 'TAKING YOUR SEAT',
+    desktop: 'SCOOTING IN...',
+    touch: 'SCOOTING IN...',
+  },
+  CPU: {
+    label: 'SEATED AT THE TERMINAL // CPU IS OFF',
+    desktop: 'PRESS SPACE TO POWER ON CPU',
+    touch: 'TAP TO POWER ON CPU',
+  },
+  TERMINAL: {
+    label: 'CPU ONLINE // TERMINAL IS READY',
+    desktop: 'PRESS SPACE TO OPEN TERMINAL',
+    touch: 'TAP TO OPEN TERMINAL',
+  },
+};
+
 // Screen-space overlay for the 3D lab: telemetry, reticle, prompts, control guide.
 export function RoomHUD({
   phase,
+  deskStep,
+  cpuOn,
   locked,
   touch,
   target,
@@ -39,8 +85,10 @@ export function RoomHUD({
 }: RoomHUDProps) {
   const canInteract = phase === 'DESK_DETECTED';
   const focusing = phase === 'PC_INTERACTION';
-  const propTarget = !canInteract && target !== null;
+  const propTarget = target !== null;
   const reticleActive = canInteract || propTarget;
+  const activeStep = STEP_INDEX[deskStep];
+  const prompt = PROMPT_COPY[deskStep];
 
   return (
     <>
@@ -64,6 +112,13 @@ export function RoomHUD({
           <span className="hud-divider" />
           <span className="mono-dim" style={{ fontVariantNumeric: 'tabular-nums' }}>
             PC: {distanceMeters}m
+          </span>
+          <span className="hud-divider" />
+          <span
+            className="mono-dim"
+            style={cpuOn ? { color: 'var(--green)' } : undefined}
+          >
+            CPU: {cpuOn ? 'ON' : 'OFF'}
           </span>
           {clockText && (
             <>
@@ -177,28 +232,51 @@ export function RoomHUD({
                 gap: '0.7rem',
               }}
             >
+              <div className="hud-steps" aria-hidden="true">
+                {DESK_STEPS.map((item, idx) => (
+                  <Fragment key={item.label}>
+                    {idx > 0 && <span className="hud-step-sep" />}
+                    <span
+                      className="hud-step"
+                      data-state={
+                        idx < activeStep ? 'done' : idx === activeStep ? 'active' : 'todo'
+                      }
+                    >
+                      <span className="hud-step-index">{`0${idx + 1}`}</span>
+                      {item.label}
+                    </span>
+                  </Fragment>
+                ))}
+              </div>
+
               <span
+                key={deskStep}
                 role="status"
                 className="mono-label"
                 style={{ letterSpacing: '0.22em' }}
               >
-                YOU FOUND YOUR TERMINAL
+                {prompt.label}
               </span>
 
-              {touch ? (
+              {deskStep === 'SIT' ? (
+                <div className="hud-cta" style={{ pointerEvents: 'none', opacity: 0.72 }}>
+                  <Armchair size={15} />
+                  <span>{prompt.desktop}</span>
+                </div>
+              ) : touch ? (
                 <motion.button
                   type="button"
                   onClick={onInteract}
                   className="hud-cta"
                   whileTap={{ scale: 0.97 }}
                 >
-                  <Monitor size={15} />
-                  <span>TAP TO POWER ON</span>
+                  <StepIcon step={deskStep} />
+                  <span>{prompt.touch}</span>
                 </motion.button>
               ) : (
                 <div className="hud-cta" style={{ pointerEvents: 'none' }}>
-                  <Monitor size={15} />
-                  <span>PRESS SPACE TO POWER ON</span>
+                  <StepIcon step={deskStep} />
+                  <span>{prompt.desktop}</span>
                 </div>
               )}
             </motion.div>
@@ -324,6 +402,12 @@ export function RoomHUD({
       )}
     </>
   );
+}
+
+function StepIcon({ step }: { step: DeskStep }) {
+  if (step === 'CPU') return <Cpu size={15} />;
+  if (step === 'TERMINAL') return <Monitor size={15} />;
+  return <Armchair size={15} />;
 }
 
 function KeyCap({ label, active }: { label: string; active: boolean }) {

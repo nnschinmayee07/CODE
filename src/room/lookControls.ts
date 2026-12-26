@@ -11,6 +11,8 @@ export interface LookController {
   readonly locked: boolean;
   readonly yaw: number;
   readonly pitch: number;
+  // Jump the view to a fixed direction (used when the visitor sits down).
+  setAngles(yaw: number, pitch: number): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -125,6 +127,13 @@ export function createLookControls(
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
 
+  const setAngles = (nextYaw: number, nextPitch: number) => {
+    yaw = nextYaw;
+    targetYaw = nextYaw;
+    pitch = clampPitch(nextPitch);
+    targetPitch = pitch;
+  };
+
   const update = (dt: number) => {
     if (!enabled) return;
     const k = 1 - Math.exp(-dt * 20);
@@ -161,6 +170,7 @@ export function createLookControls(
     get pitch() {
       return pitch;
     },
+    setAngles,
     update,
     dispose,
   };

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { PALETTE } from './constants';
+import { CHAIR_X, CHAIR_Z, PALETTE } from './constants';
 import { addEdges, disposeObject3D } from './geometry';
 import { createFloorTexture, createGlowTexture, createPosterTexture } from './textures';
-import { createCrtScreen, drawCrtScreen } from './crtScreen';
+import { createCrtScreen, drawCrtScreen, type CrtMode } from './crtScreen';
+import type { DeskTargetId } from './deskZone';
 
 export type LabPropId = 'rack' | 'sculpture' | 'lamp' | 'mug';
 
@@ -18,10 +19,15 @@ export interface RoomBuild {
   crtOutline: THREE.LineSegments;
   // Invisible aim boxes for the interactive props (raycast targets).
   interactables: THREE.Object3D[];
-  drawCrt(elapsed: number, highlighted: boolean): void;
+  // Invisible aim boxes for the workstation sequence: chair, CPU, terminal.
+  deskInteractables: THREE.Object3D[];
+  drawCrt(elapsed: number, engaged: boolean): void;
   setDeskHighlight(active: boolean): void;
   setAimedProp(id: LabPropId | null): void;
+  setAimedDesk(id: DeskTargetId | null): void;
   triggerProp(id: LabPropId): void;
+  setCpuPower(on: boolean): void;
+  setTerminalOpen(open: boolean): void;
   updateAmbient(elapsed: number, dt: number, reducedMotion: boolean): void;
   dispose(scene: THREE.Scene): void;
 }
@@ -191,29 +197,29 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   makeLightPool(greenGlow, 6.2, 5.4, 0, -1.4, 0.85);
   makeLightPool(greenGlow, 3.6, 3.2, -0.6, -4.3, 0.5);
 
-  // Floor cable trace guiding the visitor from spawn to desk
+  // Floor cable trace guiding the visitor from spawn to the beacon in front of the chair
   const guideLine = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.08, 7.6),
+    new THREE.PlaneGeometry(0.08, 5.65),
     new THREE.MeshBasicMaterial({ color: PALETTE.green, transparent: true, opacity: 0.72 })
   );
   guideLine.rotation.x = -Math.PI / 2;
-  guideLine.position.set(0, 0.012, 0.9);
+  guideLine.position.set(0, 0.012, 1.87);
   root.add(guideLine);
 
-  // Subtle pulsing interaction beacon ring in front of the desk
+  // Subtle pulsing interaction beacon ring in front of the desk chair
   const beaconMat = new THREE.MeshBasicMaterial({
     color: PALETTE.green,
     transparent: true,
     opacity: 0.85,
     side: THREE.DoubleSide,
   });
-  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 0.94, 48), beaconMat);
+  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.88, 48), beaconMat);
   beaconRing.rotation.x = -Math.PI / 2;
-  beaconRing.position.set(0, 0.016, -2.6);
+  beaconRing.position.set(0, 0.016, -1.78);
   root.add(beaconRing);
 
   const innerRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.45, 0.49, 48),
+    new THREE.RingGeometry(0.42, 0.46, 48),
     new THREE.MeshBasicMaterial({
       color: PALETTE.white,
       transparent: true,
@@ -222,7 +228,7 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     })
   );
   innerRing.rotation.x = -Math.PI / 2;
-  innerRing.position.set(0, 0.016, -2.6);
+  innerRing.position.set(0, 0.016, -1.78);
   root.add(innerRing);
 
   // ------------------------------------------------------------------
@@ -308,26 +314,80 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   screenMesh.position.set(0, 1.37, 0.195);
   deskGroup.add(screenMesh);
 
-  // Monitor front power LED
-  const powerLed = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.025, 0.02),
-    new THREE.MeshBasicMaterial({ color: PALETTE.green })
-  );
+  // Monitor front power LED (lit while the CPU is on)
+  const powerLedMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.white,
+    transparent: true,
+    opacity: 0.2,
+  });
+  const powerLed = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.025, 0.02), powerLedMat);
   powerLed.position.set(0.45, 0.955, 0.175);
   deskGroup.add(powerLed);
 
-  // PC tower with blinking green LED strip
+  // PC tower with a power button, front fan and LED strip
   const tower = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.62), darkSurfaceMat);
   tower.position.set(1.22, 1.16, -0.1);
-  addEdges(tower, PALETTE.white, 0.55);
+  const towerEdgeMat = addEdges(tower, PALETTE.white, 0.55).material as THREE.LineBasicMaterial;
   deskGroup.add(tower);
 
-  const towerLedBar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 0.36, 0.02),
-    new THREE.MeshBasicMaterial({ color: PALETTE.green })
-  );
-  towerLedBar.position.set(1.12, 1.2, 0.215);
+  const towerLedMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.green,
+    transparent: true,
+    opacity: 0.4,
+  });
+  const towerLedBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 0.02), towerLedMat);
+  towerLedBar.position.set(1.05, 1.22, 0.213);
+  towerLedBar.visible = false;
   deskGroup.add(towerLedBar);
+
+  // CPU power button: green while the CPU runs
+  const cpuButtonMat = new THREE.MeshBasicMaterial({ color: PALETTE.black });
+  const cpuButton = new THREE.Mesh(new THREE.CircleGeometry(0.03, 20), cpuButtonMat);
+  cpuButton.position.set(1.33, 1.43, 0.214);
+  deskGroup.add(cpuButton);
+  const cpuButtonRingMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.white,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+  });
+  const cpuButtonRing = new THREE.Mesh(new THREE.RingGeometry(0.038, 0.045, 24), cpuButtonRingMat);
+  cpuButtonRing.position.set(1.33, 1.43, 0.215);
+  deskGroup.add(cpuButtonRing);
+
+  // Front cooling fan: spins when the CPU is powered on
+  const fanGroup = new THREE.Group();
+  fanGroup.position.set(1.26, 1.06, 0.214);
+  deskGroup.add(fanGroup);
+  const fanBladeMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.white,
+    transparent: true,
+    opacity: 0.16,
+  });
+  for (let i = 0; i < 5; i++) {
+    const angle = (i / 5) * Math.PI * 2;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.095, 0.006), fanBladeMat);
+    blade.position.set(Math.sin(angle) * 0.062, Math.cos(angle) * 0.062, 0);
+    blade.rotation.z = -angle;
+    fanGroup.add(blade);
+  }
+  const fanHub = new THREE.Mesh(
+    new THREE.CircleGeometry(0.026, 16),
+    new THREE.MeshBasicMaterial({ color: PALETTE.green, transparent: true, opacity: 0.5 })
+  );
+  fanHub.position.z = 0.004;
+  fanGroup.add(fanHub);
+  const fanRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.118, 0.128, 28),
+    new THREE.MeshBasicMaterial({
+      color: PALETTE.white,
+      transparent: true,
+      opacity: 0.4,
+      side: THREE.DoubleSide,
+    })
+  );
+  fanRing.position.set(1.26, 1.06, 0.215);
+  deskGroup.add(fanRing);
 
   // Mechanical keyboard
   const keyboard = new THREE.Mesh(
@@ -442,17 +502,16 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   const lampDust = new THREE.Points(lampDustGeo, lampDustMat);
   deskGroup.add(lampDust);
 
-  // Lab chair, offset right so the path to the PC stays clear
+  // Lab chair, centred at the desk and facing the CRT so the visitor can sit
   const chairGroup = new THREE.Group();
-  chairGroup.position.set(0.75, 0, -2.95);
-  chairGroup.rotation.y = -0.62;
+  chairGroup.position.set(CHAIR_X, 0, CHAIR_Z);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.65), darkSurfaceMat);
   seat.position.set(0, 0.5, 0);
-  addEdges(seat, PALETTE.white, 0.45);
+  const seatEdgeMat = addEdges(seat, PALETTE.white, 0.45).material as THREE.LineBasicMaterial;
   chairGroup.add(seat);
   const back = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.72, 0.06), darkSurfaceMat);
   back.position.set(0, 0.88, 0.3);
-  addEdges(back, PALETTE.green, 0.4);
+  const chairBackEdgeMat = addEdges(back, PALETTE.green, 0.4).material as THREE.LineBasicMaterial;
   chairGroup.add(back);
   const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.48, 0.08), whiteEdgeMat);
   post.position.set(0, 0.24, 0);
@@ -557,6 +616,30 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   addHitBox('lamp', 0.65, 1.05, 0.65, -1.25, 1.22, -4.6);
   addHitBox('mug', 0.4, 0.45, 0.4, -1.12, 1.0, -4.13);
 
+  // Invisible aim boxes for the workstation sequence: sit -> CPU -> terminal
+  const deskInteractables: THREE.Object3D[] = [];
+  const addDeskHitBox = (
+    id: DeskTargetId,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number
+  ) => {
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(x, y, z);
+    hit.userData.deskId = id;
+    deskInteractables.push(hit);
+    root.add(hit);
+  };
+  addDeskHitBox('chair', 1.0, 1.9, 0.9, CHAIR_X, 0.95, CHAIR_Z);
+  addDeskHitBox('cpu', 0.52, 0.84, 0.5, 1.22, 1.16, -4.4);
+  addDeskHitBox('terminal', 1.36, 1.06, 0.5, 0, 1.36, -4.28);
+
   // Ambient floating particles
   const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
   for (let i = 0; i < PARTICLE_COUNT; i++) {
@@ -583,10 +666,13 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   let highlightTarget = 0;
   let highlightLevel = 0;
   let lastCrtDraw = -1;
+  let lastCrtMode: CrtMode | null = null;
 
   // Interactive prop state
   let aimedProp: LabPropId | null = null;
   const aimLevels: Record<LabPropId, number> = { rack: 0, sculpture: 0, lamp: 0, mug: 0 };
+  let aimedDesk: DeskTargetId | null = null;
+  const deskAimLevels: Record<DeskTargetId, number> = { chair: 0, cpu: 0, terminal: 0 };
   let rackPing = 0;
   let spinBoost = 0;
   let spinPhase = 0;
@@ -594,10 +680,23 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   let lampOn = true;
   let lampLevel = 1;
 
-  const drawCrt = (elapsed: number, highlighted: boolean) => {
-    if (lastCrtDraw >= 0 && elapsed - lastCrtDraw < CRT_DRAW_INTERVAL) return;
+  // Workstation power state: CPU off -> CPU on -> terminal open.
+  let cpuOn = false;
+  let cpuLevel = 0;
+  let cpuOnAt = 0;
+  let fanSpeed = 0;
+  let powerSurge = 0;
+  let terminalOpen = false;
+  let terminalFlash = 0;
+  let lastElapsed = 0;
+
+  const drawCrt = (elapsed: number, engaged: boolean) => {
+    const mode: CrtMode = !cpuOn ? 'off' : terminalOpen || engaged ? 'link' : 'post';
+    if (mode === 'off' && lastCrtMode === 'off') return;
+    if (mode === lastCrtMode && lastCrtDraw >= 0 && elapsed - lastCrtDraw < CRT_DRAW_INTERVAL) return;
     lastCrtDraw = elapsed;
-    drawCrtScreen(crt.ctx, elapsed, highlighted);
+    lastCrtMode = mode;
+    drawCrtScreen(crt.ctx, elapsed, mode, cpuOn ? elapsed - cpuOnAt : 0, terminalFlash);
     crt.texture.needsUpdate = true;
   };
 
@@ -609,6 +708,10 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     aimedProp = id;
   };
 
+  const setAimedDesk = (id: DeskTargetId | null) => {
+    aimedDesk = id;
+  };
+
   const triggerProp = (id: LabPropId) => {
     if (id === 'rack') rackPing = 2.4;
     else if (id === 'sculpture') spinBoost = Math.min(15, spinBoost + 9);
@@ -616,7 +719,23 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     else if (id === 'mug') refill = 1.8;
   };
 
+  const setCpuPower = (on: boolean) => {
+    if (cpuOn === on) return;
+    cpuOn = on;
+    if (on) {
+      powerSurge = 1.5;
+      cpuOnAt = lastElapsed;
+    }
+  };
+
+  const setTerminalOpen = (open: boolean) => {
+    if (terminalOpen === open) return;
+    terminalOpen = open;
+    if (open) terminalFlash = 1;
+  };
+
   const updateAmbient = (elapsed: number, dt: number, reducedMotion: boolean) => {
+    lastElapsed = elapsed;
     highlightLevel += (highlightTarget - highlightLevel) * Math.min(1, dt * 8);
 
     // Ease aim highlight, prop timers and lamp level
@@ -624,12 +743,21 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     (Object.keys(aimLevels) as LabPropId[]).forEach((id) => {
       aimLevels[id] += ((aimedProp === id ? 1 : 0) - aimLevels[id]) * aimBlend;
     });
+    (Object.keys(deskAimLevels) as DeskTargetId[]).forEach((id) => {
+      deskAimLevels[id] += ((aimedDesk === id ? 1 : 0) - deskAimLevels[id]) * aimBlend;
+    });
     rackPing = Math.max(0, rackPing - dt);
     refill = Math.max(0, refill - dt);
     spinBoost *= Math.exp(-dt * 1.3);
     if (spinBoost < 0.01) spinBoost = 0;
     spinPhase += dt * spinBoost;
     lampLevel += ((lampOn ? 1 : 0) - lampLevel) * Math.min(1, dt * 10);
+
+    // CPU power ramp, fan spin-up and terminal flash decay
+    cpuLevel += ((cpuOn ? 1 : 0) - cpuLevel) * Math.min(1, dt * 2.8);
+    fanSpeed += ((cpuOn ? 1 : 0) - fanSpeed) * Math.min(1, dt * 1.8);
+    powerSurge = Math.max(0, powerSurge - dt);
+    terminalFlash = Math.max(0, terminalFlash - dt * 2.2);
 
     const lampFlicker = reducedMotion
       ? 1
@@ -645,13 +773,48 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     polyWireMat.opacity = Math.min(1, 0.78 + aimLevels.sculpture * 0.22 + spinBoost * 0.02);
     mugEdgeMat.opacity = Math.min(1, 0.35 + aimLevels.mug * 0.6 + Math.min(1, refill) * 0.3);
 
+    // Desk targets brighten while aimed at.
+    seatEdgeMat.opacity = 0.45 + deskAimLevels.chair * 0.45;
+    chairBackEdgeMat.opacity = 0.4 + deskAimLevels.chair * 0.55;
+    towerEdgeMat.opacity = 0.55 + deskAimLevels.cpu * 0.45;
+
+    // CPU tower: power button, fan, LEDs and monitor power LED.
+    towerLedMat.opacity = 0.35 + cpuLevel * 0.65;
+    powerLedMat.color.set(cpuOn ? PALETTE.green : PALETTE.white);
+    powerLedMat.opacity = (cpuOn ? 0.75 : 0.2) + Math.min(1, terminalFlash) * 0.25;
+    cpuButtonMat.color.set(cpuOn ? PALETTE.green : PALETTE.black);
+    cpuButtonRingMat.color.set(cpuOn ? PALETTE.green : PALETTE.white);
+    cpuButtonRingMat.opacity =
+      0.35 + cpuLevel * 0.55 + deskAimLevels.cpu * 0.3 + (powerSurge > 0 ? 0.2 : 0);
+    fanBladeMat.opacity = 0.16 + cpuLevel * 0.4;
+    fanHub.material.opacity = 0.35 + cpuLevel * 0.55;
+
+    if (!reducedMotion && (cpuOn || fanSpeed > 0.01)) {
+      fanGroup.rotation.z -= dt * fanSpeed * 22;
+    }
+    if (!cpuOn) {
+      towerLedBar.visible = false;
+    } else if (powerSurge > 0) {
+      towerLedBar.visible = Math.sin(elapsed * 44) > -0.3;
+    } else if (rackPing > 0) {
+      towerLedBar.visible = Math.sin(elapsed * 30) > 0;
+    } else {
+      towerLedBar.visible = reducedMotion ? true : Math.sin(elapsed * 7.5) > -0.5;
+    }
+
+    const crtFlicker = powerSurge > 0 && !reducedMotion ? 0.55 + 0.45 * Math.sin(elapsed * 52) : 1;
+    crtOutlineMat.opacity = Math.min(
+      1,
+      0.22 + cpuLevel * (0.42 + highlightLevel * 0.36 + deskAimLevels.terminal * 0.3)
+    );
+    crtGlow.intensity = 0.1 + cpuLevel * crtFlicker * (4.6 + highlightLevel * 2.4);
+
     if (reducedMotion) {
       // Static frame: no rotation, no steam drift, no pulsing.
       serverLeds.forEach((led) => {
         led.visible = true;
         led.scale.y = 1;
       });
-      towerLedBar.visible = true;
       beaconMat.opacity = 0.6;
       beaconRing.scale.set(0.9, 0.9, 1);
     } else {
@@ -689,11 +852,7 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
           led.scale.y = 1;
         }
       });
-      towerLedBar.visible = rackPing > 0 ? Math.sin(elapsed * 30) > 0 : Math.sin(elapsed * 7.5) > -0.5;
     }
-
-    crtOutlineMat.opacity = 0.65 + highlightLevel * 0.35;
-    crtGlow.intensity = 5.2 + highlightLevel * 2.6;
   };
 
   const dispose = (targetScene: THREE.Scene) => {
@@ -705,10 +864,14 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     crtGlow,
     crtOutline,
     interactables,
+    deskInteractables,
     drawCrt,
     setDeskHighlight,
     setAimedProp,
+    setAimedDesk,
     triggerProp,
+    setCpuPower,
+    setTerminalOpen,
     updateAmbient,
     dispose,
   };

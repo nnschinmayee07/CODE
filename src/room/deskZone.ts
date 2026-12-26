@@ -10,3 +10,16 @@ export function deskDistance(position: Vector3): number {
 export function isAtDesk(position: Vector3): boolean {
   return deskDistance(position) <= DESK_ZONE_RADIUS;
 }
+
+// Workstation sequence: walk up -> sit in the chair -> power on the CPU ->
+// open the terminal.
+export type DeskStep = 'APPROACH' | 'SIT' | 'CPU' | 'TERMINAL';
+
+export type DeskTargetId = 'chair' | 'cpu' | 'terminal';
+
+// Aim prompt text for the three interactive desk objects.
+export const DESK_TARGETS: Record<DeskTargetId, { name: string; action: string }> = {
+  chair: { name: 'CHAIR', action: 'SIT' },
+  cpu: { name: 'CPU TOWER', action: 'POWER ON' },
+  terminal: { name: 'TERMINAL', action: 'OPEN' },
+};

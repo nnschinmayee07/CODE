@@ -1,3 +1,5 @@
+import { CHAIR_X, CHAIR_Z } from './constants';
+
 // Furniture collision footprints for the lab in world space (X/Z plane).
 // Footprints are measured from the meshes in buildRoom.ts.
 // The player is a circle (PLAYER_RADIUS in constants.ts) that slides along these.
@@ -16,15 +18,14 @@ const DESK: FurnitureCollider = {
   maxZ: -3.725,
 };
 
-// Chair group at (0.75, 0, -2.95), rotated -0.62 rad. Its rotated corners reach
-// 0.47 m from the centre. Radius 0.38 plus the player radius 0.34 stops the
-// camera 0.25 m before the nearest corner and keeps the x=0 guide line and the
-// beacon clear (0.75 > 0.72).
+// Chair centred at the desk (CHAIR_X, CHAIR_Z), facing the CRT. Seat 0.68 x 0.65,
+// backrest reaches z + 0.33. Radius 0.42 plus the player radius 0.34 stops the
+// camera 0.42 m behind the chair back, just inside the desk zone.
 const CHAIR: FurnitureCollider = {
   kind: 'circle',
-  x: 0.75,
-  z: -2.95,
-  radius: 0.38,
+  x: CHAIR_X,
+  z: CHAIR_Z,
+  radius: 0.42,
 };
 
 // Wireframe sculpture pedestal at (-3.5, 0.45, -4.3): 0.85 x 0.85 box.
