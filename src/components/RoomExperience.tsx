@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { motion } from 'framer-motion';
 import { RotateCw } from 'lucide-react';
 import { sound } from '../utils/sound';
@@ -13,7 +17,7 @@ import {
   PALETTE,
   SPAWN_POSITION,
 } from '../room/constants';
-import { buildRoom } from '../room/buildRoom';
+import { buildRoom, LAB_PROPS, type LabPropId } from '../room/buildRoom';
 import { LAB_COLLIDERS } from '../room/colliders';
 import { deskDistance, isAtDesk } from '../room/deskZone';
 import { createLookControls } from '../room/lookControls';
@@ -109,6 +113,9 @@ export function RoomExperience({
   const [activeKeys, setActiveKeys] = useState<MoveKeys>({ ...EMPTY_MOVE_KEYS });
   const [distanceMeters, setDistanceMeters] = useState(9.1);
   const [clockText, setClockText] = useState('');
+  const [aimedProp, setAimedProp] = useState<LabPropId | null>(null);
+  const aimedRef = useRef<LabPropId | null>(null);
+  const triggerAimedRef = useRef<() => void>(() => {});
 
   // Refs read by the frame loop and event listeners.
   const phaseRef = useRef<RoomPhase>(phase);
@@ -141,6 +148,12 @@ export function RoomExperience({
     );
   }, []);
 
+  // Looping background track while the visitor is inside the 3D lab.
+  useEffect(() => {
+    sound.startAmbient();
+    return () => sound.stopAmbient();
+  }, []);
+
   // The state machine enters PC_INTERACTION -> start the camera focus move.
   useEffect(() => {
     if (phase === 'PC_INTERACTION') startFocusRef.current();
@@ -152,6 +165,10 @@ export function RoomExperience({
     mover.setKey(key, pressed);
     setActiveKeys({ ...mover.keys });
     if (pressed) sound.unlock();
+  }, []);
+
+  const handlePropInteract = useCallback(() => {
+    triggerAimedRef.current();
   }, []);
 
   const handleSkip = useCallback(() => {
@@ -214,7 +231,7 @@ export function RoomExperience({
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setClearColor(PALETTE.black, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -253,6 +270,27 @@ export function RoomExperience({
     const look = createLookControls(canvas, setLocked);
     const mover = createMover(LAB_COLLIDERS);
     moverRef.current = mover;
+    aimedRef.current = null;
+    setAimedProp(null);
+
+    // Cinematic bloom pipeline. Falls back to direct render if unsupported.
+    let composer: EffectComposer | null = null;
+    try {
+      const target = new THREE.WebGLRenderTarget(width, height, {
+        type: THREE.HalfFloatType,
+        samples: 4,
+      });
+      composer = new EffectComposer(renderer, target);
+      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.5, 0.6));
+      composer.addPass(new OutputPass());
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(width, height);
+    } catch (cause) {
+      console.warn('Bloom post-processing unavailable; using direct render:', cause);
+      composer = null;
+    }
+    scene.updateMatrixWorld();
 
     // Reduced motion preference (evaluated in JS, not only in CSS)
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -273,6 +311,33 @@ export function RoomExperience({
     let readyFired = false;
     let lastStateUpdate = 0;
 
+    // Aim raycast for the interactive room props (click / E to use).
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = 7.5;
+    const screenCenter = new THREE.Vector2(0, 0);
+    let aimedNow: LabPropId | null = null;
+    let lastAimCheck = 0;
+
+    const setAimed = (next: LabPropId | null) => {
+      if (next === aimedNow) return;
+      aimedNow = next;
+      aimedRef.current = next;
+      setAimedProp(next);
+      room.setAimedProp(next);
+    };
+
+    const triggerAimed = () => {
+      const id = aimedRef.current;
+      if (!id || focusing || inDeskZone || phaseRef.current === 'PC_INTERACTION') return;
+      sound.unlock();
+      room.triggerProp(id);
+      if (id === 'rack') sound.playPing();
+      else if (id === 'sculpture') sound.playSpin();
+      else if (id === 'lamp') sound.playSwitch();
+      else sound.playTypeTick();
+    };
+    triggerAimedRef.current = triggerAimed;
+
     const startFocus = () => {
       if (focusing) return;
       focusing = true;
@@ -280,6 +345,7 @@ export function RoomExperience({
       look.enabled = false;
       mover.clear();
       setActiveKeys({ ...mover.keys });
+      setAimed(null);
       focusStartPos.copy(camera.position);
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
       focusStartLook.copy(camera.position).add(forward.multiplyScalar(4));
@@ -293,6 +359,11 @@ export function RoomExperience({
       // SPACE must never scroll the page while in the lab.
       if (e.code === 'Space') e.preventDefault();
       if (focusing) return;
+
+      if (e.code === 'KeyE' && !e.repeat) {
+        triggerAimed();
+        return;
+      }
 
       const moveKey = MOVE_KEY_BY_CODE[e.code];
       if (moveKey) {
@@ -337,12 +408,20 @@ export function RoomExperience({
       camera.fov = w < 700 ? FOV_NARROW : FOV_DESKTOP;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      composer?.setSize(w, h);
+    };
+
+    // While the mouse is captured, a left click uses the aimed prop.
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0 || !look.locked) return;
+      triggerAimed();
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', releaseAllKeys);
     window.addEventListener('resize', onResize);
+    document.addEventListener('mousedown', onMouseDown);
 
     let rafId = 0;
     const clock = new THREE.Clock();
@@ -401,13 +480,28 @@ export function RoomExperience({
           else callbacksRef.current.onDeskLeft();
         }
 
+        // Aim pick for interactive props (suppressed inside the desk zone).
+        if (elapsed - lastAimCheck > 0.05) {
+          lastAimCheck = elapsed;
+          if (inDeskZone) {
+            setAimed(null);
+          } else {
+            camera.updateMatrixWorld();
+            raycaster.setFromCamera(screenCenter, camera);
+            const hit = raycaster.intersectObjects(room.interactables, false)[0];
+            const id = (hit?.object.userData.propId as LabPropId | undefined) ?? null;
+            setAimed(id);
+          }
+        }
+
         if (elapsed - lastStateUpdate > 0.12) {
           lastStateUpdate = elapsed;
           setDistanceMeters(Number(dist.toFixed(1)));
         }
       }
 
-      renderer.render(scene, camera);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
 
       if (!readyFired) {
         readyFired = true;
@@ -423,9 +517,12 @@ export function RoomExperience({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', releaseAllKeys);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('mousedown', onMouseDown);
       motionQuery.removeEventListener('change', onMotionPrefChange);
+      triggerAimedRef.current = () => {};
       look.dispose();
       moverRef.current = null;
+      composer?.dispose();
       room.dispose(scene);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       window.clearTimeout(contextLostTimer);
@@ -487,10 +584,11 @@ export function RoomExperience({
           </div>
           <h2>WEBGL COULD NOT START</h2>
           <p>
-            The lab is 3D and needs WebGL to render. In your browser settings, turn on{' '}
-            <strong>“Use graphics acceleration when available”</strong>, relaunch the
-            browser, then retry. If it still fails, open this page in Chrome, Edge, or
-            Firefox with hardware acceleration on.
+            The lab is 3D and needs WebGL to render. This browser has turned off its
+            graphics process for now. Fully quit the browser (close every window), open it
+            again, then load this page. Also keep{' '}
+            <strong>“Use graphics acceleration when available”</strong> on in browser
+            settings.
           </p>
           <div className="gl-error-detail">
             <span style={{ color: 'var(--white-50)' }}>ERR //</span> {webglError}
@@ -510,7 +608,7 @@ export function RoomExperience({
             </button>
           </div>
           <div className="gl-error-foot">
-            TIP // CHECK chrome://gpu — WEBGL SHOULD READ “HARDWARE ACCELERATED”
+            TIP // IN CHROME OPEN chrome://restart · OR USE EDGE / FIREFOX
           </div>
         </motion.section>
       </motion.div>
@@ -545,6 +643,7 @@ export function RoomExperience({
         phase={phase}
         locked={locked}
         touch={isTouchDevice}
+        target={aimedProp ? LAB_PROPS[aimedProp] : null}
         distanceMeters={distanceMeters}
         clockText={clockText}
         activeKeys={activeKeys}
@@ -552,6 +651,7 @@ export function RoomExperience({
         onToggleSound={onToggleSound}
         onSkip={handleSkip}
         onInteract={onInteract}
+        onPropInteract={handlePropInteract}
         onTouchKey={handleTouchKey}
       />
     </motion.div>

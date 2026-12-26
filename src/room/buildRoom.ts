@@ -4,11 +4,24 @@ import { addEdges, disposeObject3D } from './geometry';
 import { createFloorTexture, createGlowTexture, createPosterTexture } from './textures';
 import { createCrtScreen, drawCrtScreen } from './crtScreen';
 
+export type LabPropId = 'rack' | 'sculpture' | 'lamp' | 'mug';
+
+export const LAB_PROPS: Record<LabPropId, { name: string; action: string }> = {
+  rack: { name: 'NODE RACK', action: 'PING' },
+  sculpture: { name: 'WIREFRAME CORE', action: 'SPIN' },
+  lamp: { name: 'DESK LAMP', action: 'TOGGLE' },
+  mug: { name: 'COFFEE', action: 'REFILL' },
+};
+
 export interface RoomBuild {
   crtGlow: THREE.PointLight;
   crtOutline: THREE.LineSegments;
+  // Invisible aim boxes for the interactive props (raycast targets).
+  interactables: THREE.Object3D[];
   drawCrt(elapsed: number, highlighted: boolean): void;
   setDeskHighlight(active: boolean): void;
+  setAimedProp(id: LabPropId | null): void;
+  triggerProp(id: LabPropId): void;
   updateAmbient(elapsed: number, dt: number, reducedMotion: boolean): void;
   dispose(scene: THREE.Scene): void;
 }
@@ -16,6 +29,7 @@ export interface RoomBuild {
 const CRT_DRAW_INTERVAL = 0.055;
 const STEAM_COUNT = 14;
 const PARTICLE_COUNT = 240;
+const LAMP_DUST_COUNT = 28;
 
 // Build the whole CODE Club computer lab as one modular Three.js scene graph.
 // Everything lives under a single root group so it can be disposed cleanly.
@@ -350,7 +364,7 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.35 })
   );
   mug.position.set(-1.12, 0.91, 0.32);
-  addEdges(mug, PALETTE.green, 0.35);
+  const mugEdgeMat = addEdges(mug, PALETTE.green, 0.35).material as THREE.LineBasicMaterial;
   deskGroup.add(mug);
 
   // Rising steam wisps above the mug
@@ -362,27 +376,23 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   }
   const steamGeo = new THREE.BufferGeometry();
   steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPositions, 3));
-  const steamPoints = new THREE.Points(
-    steamGeo,
-    new THREE.PointsMaterial({
-      color: PALETTE.white,
-      size: 0.032,
-      transparent: true,
-      opacity: 0.38,
-    })
-  );
+  const steamMat = new THREE.PointsMaterial({
+    color: PALETTE.white,
+    size: 0.032,
+    transparent: true,
+    opacity: 0.38,
+  });
+  const steamPoints = new THREE.Points(steamGeo, steamMat);
   deskGroup.add(steamPoints);
 
   // Soft glow where the desk lamp hits the desk top
-  const lampGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.1, 0.9),
-    new THREE.MeshBasicMaterial({
-      map: createGlowTexture('rgba(255,255,255,0.13)'),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-  );
+  const lampGlowMat = new THREE.MeshBasicMaterial({
+    map: createGlowTexture('rgba(255,255,255,0.13)'),
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const lampGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.9), lampGlowMat);
   lampGlow.rotation.x = -Math.PI / 2;
   lampGlow.position.set(-1.08, 0.842, 0.02);
   deskGroup.add(lampGlow);
@@ -394,12 +404,43 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   const lampStem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.68, 0.04), whiteEdgeMat);
   lampStem.position.set(-1.32, 1.18, -0.25);
   deskGroup.add(lampStem);
-  const lampHead = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.06, 0.16),
-    new THREE.MeshBasicMaterial({ color: PALETTE.white })
-  );
+  const lampHeadMat = new THREE.MeshBasicMaterial({ color: PALETTE.white });
+  const lampHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.16), lampHeadMat);
   lampHead.position.set(-1.18, 1.52, -0.18);
   deskGroup.add(lampHead);
+
+  // Soft additive light cone + drifting dust motes under the lamp head
+  const lampConeMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.white,
+    transparent: true,
+    opacity: 0.055,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const lampCone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.78, 24, 1, true), lampConeMat);
+  lampCone.position.set(-1.22, 1.12, -0.12);
+  lampCone.rotation.z = -0.2;
+  deskGroup.add(lampCone);
+
+  const lampDustPositions = new Float32Array(LAMP_DUST_COUNT * 3);
+  for (let i = 0; i < LAMP_DUST_COUNT; i++) {
+    lampDustPositions[i * 3] = -1.26 + (Math.random() - 0.5) * 0.7;
+    lampDustPositions[i * 3 + 1] = 0.92 + Math.random() * 0.5;
+    lampDustPositions[i * 3 + 2] = -0.14 + (Math.random() - 0.5) * 0.55;
+  }
+  const lampDustGeo = new THREE.BufferGeometry();
+  lampDustGeo.setAttribute('position', new THREE.BufferAttribute(lampDustPositions, 3));
+  const lampDustMat = new THREE.PointsMaterial({
+    color: PALETTE.white,
+    size: 0.02,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const lampDust = new THREE.Points(lampDustGeo, lampDustMat);
+  deskGroup.add(lampDust);
 
   // Lab chair, offset right so the path to the PC stays clear
   const chairGroup = new THREE.Group();
@@ -457,8 +498,12 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   // Right wall server rack & blinking LEDs
   const rack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.8, 2.1), darkSurfaceMat);
   rack.position.set(5.35, 1.4, -1.6);
-  addEdges(rack, PALETTE.white, 0.45);
+  const rackEdgeMat = addEdges(rack, PALETTE.white, 0.45).material as THREE.LineBasicMaterial;
   root.add(rack);
+
+  const rackLight = new THREE.PointLight(PALETTE.green, 0, 5.5, 1.7);
+  rackLight.position.set(4.4, 1.5, -1.6);
+  root.add(rackLight);
 
   const serverLeds: THREE.Mesh[] = [];
   for (let row = 0; row < 8; row++) {
@@ -473,10 +518,12 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
 
   // Floating wireframe icosahedron sculpture on a pedestal
   const polyGeo = new THREE.IcosahedronGeometry(0.58, 0);
-  const polyWire = new THREE.LineSegments(
-    new THREE.EdgesGeometry(polyGeo),
-    new THREE.LineBasicMaterial({ color: PALETTE.green, transparent: true, opacity: 0.78 })
-  );
+  const polyWireMat = new THREE.LineBasicMaterial({
+    color: PALETTE.green,
+    transparent: true,
+    opacity: 0.78,
+  });
+  const polyWire = new THREE.LineSegments(new THREE.EdgesGeometry(polyGeo), polyWireMat);
   polyWire.position.set(-3.5, 1.85, -4.3);
   root.add(polyWire);
 
@@ -484,6 +531,31 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   polyPedestal.position.set(-3.5, 0.45, -4.3);
   addEdges(polyPedestal, PALETTE.white, 0.3);
   root.add(polyPedestal);
+
+  // Invisible aim boxes for the interactive props (click / E to use)
+  const interactables: THREE.Object3D[] = [];
+  const addHitBox = (
+    id: LabPropId,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number
+  ) => {
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hit.position.set(x, y, z);
+    hit.userData.propId = id;
+    interactables.push(hit);
+    root.add(hit);
+  };
+  addHitBox('rack', 1.1, 3.0, 2.3, 5.3, 1.45, -1.6);
+  addHitBox('sculpture', 1.5, 2.0, 1.5, -3.5, 1.35, -4.3);
+  addHitBox('lamp', 0.65, 1.05, 0.65, -1.25, 1.22, -4.6);
+  addHitBox('mug', 0.4, 0.45, 0.4, -1.12, 1.0, -4.13);
 
   // Ambient floating particles
   const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
@@ -512,6 +584,16 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   let highlightLevel = 0;
   let lastCrtDraw = -1;
 
+  // Interactive prop state
+  let aimedProp: LabPropId | null = null;
+  const aimLevels: Record<LabPropId, number> = { rack: 0, sculpture: 0, lamp: 0, mug: 0 };
+  let rackPing = 0;
+  let spinBoost = 0;
+  let spinPhase = 0;
+  let refill = 0;
+  let lampOn = true;
+  let lampLevel = 1;
+
   const drawCrt = (elapsed: number, highlighted: boolean) => {
     if (lastCrtDraw >= 0 && elapsed - lastCrtDraw < CRT_DRAW_INTERVAL) return;
     lastCrtDraw = elapsed;
@@ -523,40 +605,91 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
     highlightTarget = active ? 1 : 0;
   };
 
+  const setAimedProp = (id: LabPropId | null) => {
+    aimedProp = id;
+  };
+
+  const triggerProp = (id: LabPropId) => {
+    if (id === 'rack') rackPing = 2.4;
+    else if (id === 'sculpture') spinBoost = Math.min(15, spinBoost + 9);
+    else if (id === 'lamp') lampOn = !lampOn;
+    else if (id === 'mug') refill = 1.8;
+  };
+
   const updateAmbient = (elapsed: number, dt: number, reducedMotion: boolean) => {
     highlightLevel += (highlightTarget - highlightLevel) * Math.min(1, dt * 8);
+
+    // Ease aim highlight, prop timers and lamp level
+    const aimBlend = Math.min(1, dt * 12);
+    (Object.keys(aimLevels) as LabPropId[]).forEach((id) => {
+      aimLevels[id] += ((aimedProp === id ? 1 : 0) - aimLevels[id]) * aimBlend;
+    });
+    rackPing = Math.max(0, rackPing - dt);
+    refill = Math.max(0, refill - dt);
+    spinBoost *= Math.exp(-dt * 1.3);
+    if (spinBoost < 0.01) spinBoost = 0;
+    spinPhase += dt * spinBoost;
+    lampLevel += ((lampOn ? 1 : 0) - lampLevel) * Math.min(1, dt * 10);
+
+    const lampFlicker = reducedMotion
+      ? 1
+      : 0.95 + 0.05 * Math.sin(elapsed * 17.3) * Math.sin(elapsed * 5.1);
+    deskLampLight.intensity = 0.1 + lampLevel * 3.2 * lampFlicker;
+    lampGlowMat.opacity = lampLevel * 0.95;
+    lampConeMat.opacity = lampLevel * (0.055 + aimLevels.lamp * 0.03) * lampFlicker;
+    lampHeadMat.color.setScalar(0.22 + 0.78 * lampLevel);
+    lampDustMat.opacity = lampLevel * 0.55;
+
+    rackEdgeMat.opacity = 0.45 + aimLevels.rack * 0.45 + Math.min(1, rackPing) * 0.2;
+    rackLight.intensity = rackPing * 2.2 + aimLevels.rack * 0.4;
+    polyWireMat.opacity = Math.min(1, 0.78 + aimLevels.sculpture * 0.22 + spinBoost * 0.02);
+    mugEdgeMat.opacity = Math.min(1, 0.35 + aimLevels.mug * 0.6 + Math.min(1, refill) * 0.3);
 
     if (reducedMotion) {
       // Static frame: no rotation, no steam drift, no pulsing.
       serverLeds.forEach((led) => {
         led.visible = true;
+        led.scale.y = 1;
       });
       towerLedBar.visible = true;
       beaconMat.opacity = 0.6;
       beaconRing.scale.set(0.9, 0.9, 1);
     } else {
-      polyWire.rotation.x = elapsed * 0.45;
-      polyWire.rotation.y = elapsed * 0.62;
+      polyWire.rotation.x = elapsed * 0.45 + spinPhase;
+      polyWire.rotation.y = elapsed * 0.62 + spinPhase * 1.35;
       particles.rotation.y = elapsed * 0.02;
+      lampDust.rotation.y = elapsed * 0.14;
+      lampDust.position.y = Math.sin(elapsed * 0.7) * 0.03;
 
       const steamArr = steamGeo.attributes.position.array as Float32Array;
+      const steamRate = refill > 0 ? 0.4 : 0.14;
       for (let i = 0; i < STEAM_COUNT; i++) {
-        steamArr[i * 3 + 1] += dt * 0.14;
+        steamArr[i * 3 + 1] += dt * steamRate;
         steamArr[i * 3] = -1.12 + Math.sin(elapsed * 2.1 + i * 0.8) * 0.028;
         if (steamArr[i * 3 + 1] > 1.48) {
           steamArr[i * 3 + 1] = 1.03;
         }
       }
       steamGeo.attributes.position.needsUpdate = true;
+      steamMat.opacity = 0.38 + Math.min(1, refill) * 0.45;
 
       const pulse = 0.85 + Math.sin(elapsed * 3.2) * 0.12;
       beaconRing.scale.set(pulse, pulse, 1);
       beaconMat.opacity = 0.55 + Math.sin(elapsed * 3.2) * 0.28;
 
       serverLeds.forEach((led, idx) => {
-        led.visible = Math.sin(elapsed * (3 + idx * 0.7) + idx) > -0.25;
+        if (rackPing > 0) {
+          // Fast chase pattern while the rack is pinged.
+          const phase = (Math.floor(elapsed * 16) - idx + 32) % 4;
+          const lit = phase < 2;
+          led.visible = lit;
+          led.scale.y = lit ? 1 + 0.8 * (0.5 + 0.5 * Math.sin(elapsed * 22 + idx)) : 0.6;
+        } else {
+          led.visible = Math.sin(elapsed * (3 + idx * 0.7) + idx) > -0.25;
+          led.scale.y = 1;
+        }
       });
-      towerLedBar.visible = Math.sin(elapsed * 7.5) > -0.5;
+      towerLedBar.visible = rackPing > 0 ? Math.sin(elapsed * 30) > 0 : Math.sin(elapsed * 7.5) > -0.5;
     }
 
     crtOutlineMat.opacity = 0.65 + highlightLevel * 0.35;
@@ -571,8 +704,11 @@ export function buildRoom(scene: THREE.Scene): RoomBuild {
   return {
     crtGlow,
     crtOutline,
+    interactables,
     drawCrt,
     setDeskHighlight,
+    setAimedProp,
+    triggerProp,
     updateAmbient,
     dispose,
   };

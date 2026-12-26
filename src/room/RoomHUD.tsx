@@ -8,6 +8,8 @@ interface RoomHUDProps {
   phase: RoomPhase;
   locked: boolean;
   touch: boolean;
+  // Prop currently under the reticle (click / E to use).
+  target: { name: string; action: string } | null;
   distanceMeters: number;
   clockText: string;
   activeKeys: MoveKeys;
@@ -15,6 +17,7 @@ interface RoomHUDProps {
   onToggleSound: () => void;
   onSkip: () => void;
   onInteract: () => void;
+  onPropInteract: () => void;
   onTouchKey: (key: MoveKey, pressed: boolean) => void;
 }
 
@@ -23,6 +26,7 @@ export function RoomHUD({
   phase,
   locked,
   touch,
+  target,
   distanceMeters,
   clockText,
   activeKeys,
@@ -30,10 +34,13 @@ export function RoomHUD({
   onToggleSound,
   onSkip,
   onInteract,
+  onPropInteract,
   onTouchKey,
 }: RoomHUDProps) {
   const canInteract = phase === 'DESK_DETECTED';
   const focusing = phase === 'PC_INTERACTION';
+  const propTarget = !canInteract && target !== null;
+  const reticleActive = canInteract || propTarget;
 
   return (
     <>
@@ -88,22 +95,57 @@ export function RoomHUD({
 
       {/* Center Reticle */}
       {!focusing && (
-        <div className="hud-reticle" data-active={canInteract} aria-hidden="true">
+        <div
+          className="hud-reticle"
+          data-active={reticleActive}
+          data-target={propTarget}
+          aria-hidden="true"
+        >
           <motion.span
             className="hud-reticle-pulse"
             animate={
-              canInteract
+              reticleActive
                 ? { scale: [1, 1.45], opacity: [0.6, 0] }
                 : { scale: 1, opacity: 0 }
             }
             transition={
-              canInteract
-                ? { duration: 1.5, repeat: Infinity, ease: 'easeOut' }
+              reticleActive
+                ? { duration: canInteract ? 1.5 : 2.2, repeat: Infinity, ease: 'easeOut' }
                 : { duration: 0.2 }
             }
           />
           <span className="hud-reticle-frame" />
           <span className="hud-reticle-core" />
+        </div>
+      )}
+
+      {/* Aimed prop prompt: click / E to use */}
+      {!focusing && propTarget && target && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 'calc(50% + 42px)',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            pointerEvents: touch ? 'auto' : 'none',
+          }}
+        >
+          <motion.div
+            key={target.name}
+            className="hud-target"
+            data-touch={touch}
+            role={touch ? undefined : 'status'}
+            initial={{ opacity: 0, y: 6, filter: 'blur(3px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            onPointerDown={touch ? onPropInteract : undefined}
+          >
+            <span className="hud-target-key">{touch ? 'TAP' : 'E'}</span>
+            <span className="hud-target-action">{target.action}</span>
+            <span className="hud-target-sep" />
+            <span className="hud-target-name">{target.name}</span>
+            {!touch && <span className="hud-target-alt">CLICK</span>}
+          </motion.div>
         </div>
       )}
 
@@ -210,6 +252,19 @@ export function RoomHUD({
             }}
           >
             SPACE // SELECT
+          </div>
+          <div
+            className="hud-btn"
+            style={{
+              height: 30,
+              paddingBlock: 0,
+              pointerEvents: 'none',
+              borderColor: propTarget ? 'var(--green-40)' : 'var(--white-12)',
+              background: propTarget ? 'var(--green-08)' : undefined,
+              color: propTarget ? 'var(--green)' : 'var(--white-50)',
+            }}
+          >
+            E // USE
           </div>
         </div>
       )}

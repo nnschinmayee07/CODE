@@ -685,6 +685,72 @@ a {
   opacity: 0;
 }
 
+.hud-reticle[data-target='true'] .hud-reticle-frame {
+  opacity: 0.65;
+  transform: scale(0.86);
+}
+
+/* Aimed prop prompt under the reticle */
+.hud-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.8rem 0.42rem 0.5rem;
+  border: 1px solid var(--green-40);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.74);
+  backdrop-filter: blur(10px);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--white-85);
+  box-shadow: 0 0 26px rgba(102, 255, 0, 0.14);
+  user-select: none;
+}
+
+.hud-target[data-touch='true'] {
+  cursor: pointer;
+  touch-action: none;
+}
+
+.hud-target-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--green);
+  color: var(--black);
+  font-weight: 700;
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 14px rgba(102, 255, 0, 0.4);
+}
+
+.hud-target-action {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.hud-target-sep {
+  width: 1px;
+  height: 11px;
+  background: var(--white-18);
+}
+
+.hud-target-name {
+  color: var(--white-70);
+}
+
+.hud-target-alt {
+  color: var(--white-35);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+}
+
 .hud-touch-btn {
   width: 52px;
   height: 52px;

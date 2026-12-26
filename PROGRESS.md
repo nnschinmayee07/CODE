@@ -200,6 +200,31 @@ Full plan: `code/ANIMATION_BLUEPRINT.md`. Nothing from it is implemented yet.
   `mousemove`, Hero canvas runs off-screen and for reduced motion, marquee is not
   tied to scroll or focus pause, no `<MotionConfig reducedMotion="user">`.
 
+## 3D interactivity, bloom, and audio
+
+- `buildRoom.ts` — interactive props with invisible aim boxes: node rack (`PING`:
+  LED chase, faster tower blink, green rack light), wireframe core (`SPIN`: spin impulse),
+  desk lamp (`TOGGLE`: light, desk glow, additive light cone, dust motes, head dims),
+  coffee mug (`REFILL`: steam burst and bright edge). Rack, sculpture and mug edges brighten
+  while aimed. Without WebGL the recovery card now says to fully quit the browser, and
+  to use `chrome://restart` or Edge / Firefox. No 2D mode.
+- `RoomExperience.tsx` — center-screen raycast picks the aimed prop; `E` or a left click
+  while the mouse is captured uses it (touch: tap the HUD target pill). Desk zone keeps
+  SPACE as the only terminal prompt. `EffectComposer` + `UnrealBloomPass` + `OutputPass`
+  with a 4x MSAA half-float target (falls back to direct render); pixel ratio capped at 1.5.
+  Headless SwiftShader: room loads, aim at rack shows `E PING NODE RACK CLICK`, E lights the
+  rack, no console warnings.
+- `RoomHUD.tsx` + `tokens.css` — reticle target state, aimed-prop pill under the reticle,
+  `E // USE` chip highlights when a prop is targeted. Copy unchanged.
+- `sound.ts` + `public/audio/` — user-supplied MP3s: `step.mp3` (UI click) plays once per
+  walking step, throttled to one every 300 ms; `ambient.mp3` loops at low volume while in
+  the 3D lab with fade in/out, pauses on mute and resumes on unmute, stops on room unmount.
+  Ping / spin / lamp switch get small Web Audio chirps. Headless check: both files load
+  (200), no exceptions while walking.
+- Root cause of the user's WebGL error found: their running Chrome 159 has its GPU process
+  disabled for that session (`--use-gl=disabled`, gpu-recent-crash-count=3). A fresh Chrome
+  launch on this PC has WebGL 2 on Intel UHD via D3D11; Edge also works.
+
 ## Notes
 
 - Stack kept: React 19, TypeScript, Vite 6, plain Three.js 0.174, framer-motion,
