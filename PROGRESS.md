@@ -251,6 +251,10 @@ Full plan: `code/ANIMATION_BLUEPRINT.md`. Nothing from it is implemented yet.
   the 3D lab with fade in/out, pauses on mute and resumes on unmute, stops on room unmount.
   Ping / spin / lamp switch get small Web Audio chirps. Headless check: both files load
   (200), no exceptions while walking.
+- `door.mp3` (user-supplied open-door SFX, copied from Downloads) plays once in `DoorIntro`
+  at the door-open keyframe (T_DOOR = 2.05 s, volume 0.75, `sound.playDoorOpen()`).
+  Skipping or leaving the scene clears the timer. On a first page load with no prior
+  click, browser autoplay rules can block the sound.
 - Root cause of the user's WebGL error found: their running Chrome 159 has its GPU process
   disabled for that session (`--use-gl=disabled`, gpu-recent-crash-count=3). A fresh Chrome
   launch on this PC has WebGL 2 on Intel UHD via D3D11; Edge also works.

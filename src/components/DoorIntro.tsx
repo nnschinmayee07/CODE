@@ -90,6 +90,12 @@ export function DoorIntro({ onFinish }: DoorIntroProps) {
     };
   }, [finish]);
 
+  // Door sound effect plays at the moment the door swings open.
+  useEffect(() => {
+    const doorTimer = window.setTimeout(() => sound.playDoorOpen(), T_DOOR * 1000);
+    return () => window.clearTimeout(doorTimer);
+  }, []);
+
   const handleSkip = () => {
     sound.unlock();
     sound.playClick();

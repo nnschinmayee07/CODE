@@ -3,8 +3,10 @@
 
 const STEP_AUDIO_URL = '/audio/step.mp3';
 const AMBIENT_AUDIO_URL = '/audio/ambient.mp3';
+const DOOR_AUDIO_URL = '/audio/door.mp3';
 const STEP_VOLUME = 0.55;
 const AMBIENT_VOLUME = 0.35;
+const DOOR_VOLUME = 0.75;
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -12,6 +14,7 @@ class SoundEngine {
   private lastStepTime = 0;
   private stepAudio: HTMLAudioElement | null = null;
   private ambientAudio: HTMLAudioElement | null = null;
+  private doorAudio: HTMLAudioElement | null = null;
   private ambientWanted = false;
   private ambientFadeTimer: number | null = null;
 
@@ -34,6 +37,16 @@ class SoundEngine {
       this.ambientAudio.volume = 0;
     }
     return this.ambientAudio;
+  }
+
+  private getDoorAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.doorAudio) {
+      this.doorAudio = new Audio(DOOR_AUDIO_URL);
+      this.doorAudio.preload = 'auto';
+      this.doorAudio.volume = DOOR_VOLUME;
+    }
+    return this.doorAudio;
   }
 
   private clearAmbientFade(): void {
@@ -135,6 +148,9 @@ class SoundEngine {
       if (this.stepAudio && !this.stepAudio.paused) {
         this.stepAudio.pause();
       }
+      if (this.doorAudio && !this.doorAudio.paused) {
+        this.doorAudio.pause();
+      }
     }
   }
 
@@ -200,6 +216,25 @@ class SoundEngine {
     audio.volume = STEP_VOLUME;
     const promise = audio.play();
     if (promise) promise.catch(() => {});
+  }
+
+  // One-shot sample when the intro door swings open.
+  public playDoorOpen(): void {
+    if (!this.enabled) return;
+    const audio = this.getDoorAudio();
+    if (!audio) return;
+    try {
+      audio.currentTime = 0;
+    } catch {
+      // Metadata is not ready yet; play() starts from the beginning.
+    }
+    audio.volume = DOOR_VOLUME;
+    const promise = audio.play();
+    if (promise) {
+      promise.catch(() => {
+        // Autoplay can be blocked before the first user gesture.
+      });
+    }
   }
 
   // Short data chirp when the node rack is pinged.
