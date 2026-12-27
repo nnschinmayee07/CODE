@@ -259,38 +259,6 @@ Full plan: `code/ANIMATION_BLUEPRINT.md`. Nothing from it is implemented yet.
   disabled for that session (`--use-gl=disabled`, gpu-recent-crash-count=3). A fresh Chrome
   launch on this PC has WebGL 2 on Intel UHD via D3D11; Edge also works.
 
-## Final website: CODE Club site on the MLRIT CIE layout (CODE palette)
-
-- `SiteView.tsx` renders the CODE CLUB // MLRIT site with the layout, section
-  rules and type system of https://mlritcie.in/ in the strict CODE palette
-  (#66FF00 / #000000 / #FFFFFF + alpha variants): green hero `LEARN BUILD SHIP`
-  with polaroid collage, 4 stat cards with count-up (450+ Active Builders, 28+
-  Events Hosted, 60+ Projects Shipped, 4+ Core Verticals), Our Purpose (Vision /
-  Mission), The CODE Ecosystem (Hackathons, Coding Contests, Projects & Open
-  Source, Peer Tech Sessions), Builder Journey Timeline (Learn, Build, Compete,
-  Ship, Lead), Featured Programs (Kernel Rush, BitCraft, Shader & Three.js Lab,
-  Runtime Zero), What We Have for You (6 facilities), CTA and the 4-column
-  footer. All copy, wordmark (`CODE.`) and contact details are CODE Club's.
-- New files: `src/cie/` (`CieNav.tsx`, `CieHero.tsx`, `CieSections.tsx`,
-  `CieFooter.tsx`, `Reveal.tsx`, `scrollToHash.ts`), `src/data/cieData.ts`,
-  `src/styles/cie.css` (scoped under `.cie-site`). File and class names kept
-  from the first replica pass; visible content is CODE Club only.
-- Hero collage uses three generated CODE Club photos in `public/club/`
-  (`hackathon-floor.jpg`, `workstation.jpg`, `demo-day.jpg`); the CIE photos
-  were removed from `public/cie/`.
-- Nav pill: Home / About / Verticals / Journey / Programs / Facilities / Contact
-  scroll to in-page sections with scrollspy. Footer bottom keeps the small
-  `Enter 3D Lab` link (returns to the 3D lab). `document.title` while the site
-  is open: `CODE CLUB // MLRIT — Where curiosity compiles into reality`.
-- `App.tsx`: custom green crosshair cursor and film grain are hidden in SITE view.
-  The 3D lab and story flow are unchanged: `/` starts with the door intro, `/?room`
-  opens the 3D lab directly, `/?site` opens the website.
-- `index.html`: Manrope / Inter / Caveat Google Fonts next to the lab fonts.
-- Checks: tsc + vite build pass; headless Chrome at 1440x900 and 390x844 shows all
-  sections with no console errors, all images load, computed colours are
-  palette-only; mobile drawer opens, closes on link click and scrolls to section;
-  headless checks confirm `/` shows the door intro and `/?room` renders the 3D lab.
-
 ## Notes
 
 - Stack kept: React 19, TypeScript, Vite 6, plain Three.js 0.174, framer-motion,
