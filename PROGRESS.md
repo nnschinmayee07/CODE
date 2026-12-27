@@ -259,6 +259,30 @@ Full plan: `code/ANIMATION_BLUEPRINT.md`. Nothing from it is implemented yet.
   disabled for that session (`--use-gl=disabled`, gpu-recent-crash-count=3). A fresh Chrome
   launch on this PC has WebGL 2 on Intel UHD via D3D11; Edge also works.
 
+## Final website: MLRIT CIE home replica (CODE palette)
+
+- `SiteView.tsx` now renders a replica of the https://mlritcie.in/ home page in the
+  strict CODE palette (#66FF00 / #000000 / #FFFFFF + alpha variants): hero
+  `IDEATE BUILD INNOVATE` with polaroid collage, 4 stat cards with count-up, Our
+  Purpose, The Innovation Ecosystem, Startup Journey Timeline, Featured Programs,
+  Infrastructure, CTA and the 4-column footer. Same copy, type scale and section
+  rules as the original (Manrope headings, Inter body, Caveat script accents).
+- New files: `src/cie/` (`CieNav.tsx`, `CieHero.tsx`, `CieSections.tsx`,
+  `CieFooter.tsx`, `Reveal.tsx`, `scrollToHash.ts`), `src/data/cieData.ts`,
+  `src/styles/cie.css` (scoped under `.cie-site`). Photos copied to `public/cie/`.
+- Palette mapping: green hero, green icon tiles / pills / chips; black type and
+  footer; white sections and cards; green-tinted timeline band
+  (rgba(102,255,0,0.07)); light-grey facilities band (rgba(0,0,0,0.035)). The
+  wordmark `CIE.` is drawn in text (white CIE + green dot) so no orange asset is used.
+- Nav pill: Home / About / Verticals / Contact scroll to in-page sections; Council,
+  Events, Alumni, Gallery open the matching mlritcie.in pages in a new tab (this SPA
+  has no sub-pages). The footer bottom keeps a small `Enter 3D Lab` link.
+- `App.tsx`: custom green crosshair cursor and film grain are hidden in SITE view.
+- `index.html`: added Manrope / Inter / Caveat Google Fonts next to the lab fonts.
+- Checks: tsc + vite build pass; headless Chrome at 1440x900 and 390x844 shows all
+  sections with no console errors; computed colours are palette-only; mobile drawer
+  opens, closes on link click and scrolls to the section.
+
 ## Notes
 
 - Stack kept: React 19, TypeScript, Vite 6, plain Three.js 0.174, framer-motion,

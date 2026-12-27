@@ -32,8 +32,8 @@ export default function App() {
 
   return (
     <>
-      <div className="film-grain" aria-hidden="true" />
-      <CustomCursor />
+      {view !== 'SITE' && <div className="film-grain" aria-hidden="true" />}
+      {view !== 'SITE' && <CustomCursor />}
 
       <AnimatePresence mode="wait">
         {view === 'STORY' && (
