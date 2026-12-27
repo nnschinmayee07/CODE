@@ -1,8 +1,9 @@
 /* ==========================================================================
-   MLRIT CIE — home page replica (https://mlritcie.in/)
-   Layout, copy, typography and section rules mirror the CIE site. Colours
-   use only the CODE Club palette: #66FF00, #000000, #FFFFFF (and alpha
-   variants). Scoped under .cie-site so the 3D lab and story stay untouched.
+   CODE Club final website view
+   Layout, section rules and typography mirror https://mlritcie.in/ (MLRIT CIE
+   home page); copy and branding belong to CODE CLUB // MLRIT. Colours use only
+   the CODE Club palette: #66FF00, #000000, #FFFFFF (and alpha variants).
+   Scoped under .cie-site so the 3D lab and story stay untouched.
    ========================================================================== */
 
 .cie-site {

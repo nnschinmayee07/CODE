@@ -1,4 +1,4 @@
-// Small helpers shared by the CIE replica nav, hero and footer links.
+// Small helpers shared by the site nav, hero and footer links.
 
 export function scrollToHash(href: string) {
   if (!href.startsWith('#')) return;

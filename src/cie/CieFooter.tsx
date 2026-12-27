@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Box, Instagram, Linkedin, Mail, MapPin, Youtube } from 'lucide-react';
-import { CIE_SITE } from '../data/cieData';
+import { Box, Github, Instagram, Linkedin, Mail, MapPin } from 'lucide-react';
+import { CLUB, CIE_FOOTER_SOCIALS } from '../data/cieData';
 import { scrollToHash } from './scrollToHash';
 
 interface FooterLink {
@@ -44,6 +44,13 @@ function XIcon() {
   );
 }
 
+const SOCIAL_ICONS: Record<string, ReactNode> = {
+  GitHub: <Github size={16} />,
+  Instagram: <Instagram size={16} />,
+  LinkedIn: <Linkedin size={16} />,
+  'X / Twitter': <XIcon />,
+};
+
 function FooterSocial({ label, href, children }: { label: string; href: string; children: ReactNode }) {
   return (
     <a
@@ -66,24 +73,14 @@ function ContactList() {
         <span className="cie-footer-icon">
           <MapPin size={14} />
         </span>
-        <span className="cie-footer-address">
-          {'MLRIT, Dundigal, Hyderabad,\nTelangana 500043'}
-        </span>
+        <span className="cie-footer-address">{CLUB.address}</span>
       </li>
       <li>
         <span className="cie-footer-icon">
           <Mail size={14} />
         </span>
-        <a className="cie-footer-mail" href="mailto:ciemlrit@mlrit.ac.in">
-          ciemlrit@mlrit.ac.in
-        </a>
-      </li>
-      <li>
-        <span className="cie-footer-icon">
-          <Mail size={14} />
-        </span>
-        <a className="cie-footer-mail" href="mailto:cie@mlrinstitutions.ac.in">
-          cie@mlrinstitutions.ac.in
+        <a className="cie-footer-mail" href={`mailto:${CLUB.email}`}>
+          {CLUB.email}
         </a>
       </li>
     </ul>
@@ -93,12 +90,12 @@ function ContactList() {
 const EXPLORE_LINKS: FooterLink[] = [
   { label: 'About Us', href: '#about' },
   { label: 'Verticals', href: '#verticals' },
-  { label: 'Gallery', href: `${CIE_SITE}/gallery`, external: true },
+  { label: 'Journey', href: '#journey' },
 ];
 
 const PROGRAM_LINKS: FooterLink[] = [
-  { label: 'Past Events', href: `${CIE_SITE}/events`, external: true },
-  { label: 'Council Members', href: `${CIE_SITE}/council`, external: true },
+  { label: 'Featured Programs', href: '#programs' },
+  { label: 'Facilities', href: '#facilities' },
   { label: 'Contact Us', href: '#contact' },
 ];
 
@@ -122,38 +119,29 @@ export function CieFooter({ onReturnToRoom }: { onReturnToRoom: () => void }) {
             <a
               href="#top"
               className="cie-footer-logo-link"
-              aria-label="CIE — home"
+              aria-label="CODE Club — home"
               onClick={(event) => {
                 event.preventDefault();
                 scrollToHash('#top');
               }}
             >
               <span className="cie-wordmark cie-wordmark-footer">
-                CIE<i>.</i>
+                {CLUB.wordmark}
+                <i>.</i>
               </span>
             </a>
-            <h3 className="cie-footer-name">Centre for Innovation &amp; Entrepreneurship</h3>
+            <h3 className="cie-footer-name">CODE CLUB // MLRIT</h3>
             <p className="cie-footer-desc">
               A student-driven community at MLRIT where students explore ideas, learn new
-              skills, build projects, and grow through experience.
+              skills, build projects, and grow through code.
             </p>
-            <p className="cie-footer-tag">Making Ideas Happen.</p>
+            <p className="cie-footer-tag">{CLUB.tagline}</p>
             <div className="cie-footer-socials">
-              <FooterSocial label="Instagram" href="https://www.instagram.com/mlritcie/">
-                <Instagram size={16} />
-              </FooterSocial>
-              <FooterSocial
-                label="LinkedIn"
-                href="https://www.linkedin.com/in/cie-center-for-innovation-and-entrepreneurship-mlrit-935971291/"
-              >
-                <Linkedin size={16} />
-              </FooterSocial>
-              <FooterSocial label="YouTube" href="https://www.youtube.com/@mlritcie">
-                <Youtube size={16} />
-              </FooterSocial>
-              <FooterSocial label="X (Twitter)" href="https://x.com/ciemlrit?s=20">
-                <XIcon />
-              </FooterSocial>
+              {CIE_FOOTER_SOCIALS.map((social) => (
+                <FooterSocial key={social.label} label={social.label} href={social.href}>
+                  {SOCIAL_ICONS[social.label]}
+                </FooterSocial>
+              ))}
             </div>
           </div>
 
@@ -167,11 +155,12 @@ export function CieFooter({ onReturnToRoom }: { onReturnToRoom: () => void }) {
         </div>
 
         <div className="cie-footer-bottom">
-          <p>© 2026 MLRIT CIE. All rights reserved.</p>
+          <p>© 2026 CODE CLUB // MLRIT. All rights reserved.</p>
           <span className="cie-footer-built">
             Built by
             <span className="cie-wordmark cie-wordmark-mini">
-              CIE<i>.</i>
+              {CLUB.wordmark}
+              <i>.</i>
             </span>
           </span>
           <button type="button" className="cie-footer-lab" onClick={onReturnToRoom}>

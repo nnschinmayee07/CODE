@@ -1,15 +1,17 @@
-// Content and design data mirrored from https://mlritcie.in/ (home page).
-// The final website view replicates the MLRIT CIE — Centre for Innovation &
-// Entrepreneurship site: same sections, copy, colours and type system.
+// Content and design data for the final CODE Club website view.
+// The layout, section order and type system replicate https://mlritcie.in/
+// (MLRIT CIE home page); all copy and branding are for CODE CLUB // MLRIT.
+// Colours use only the CODE palette: #66FF00, #000000, #FFFFFF.
 import type { LucideIcon } from 'lucide-react';
 import {
   BookOpen,
   Calendar,
+  Code2,
+  Cpu,
   Handshake,
-  Layers,
   Lightbulb,
-  MessageSquare,
   Mic,
+  Monitor,
   PenLine,
   Printer,
   Rocket,
@@ -19,22 +21,20 @@ import {
   Zap,
 } from 'lucide-react';
 
-export const CIE_SITE = 'https://mlritcie.in';
-
 export interface CieLink {
   label: string;
   href: string;
   external?: boolean;
 }
 
+// Every nav item scrolls to a section on this page.
 export const CIE_NAV: CieLink[] = [
   { label: 'Home', href: '#top' },
   { label: 'About', href: '#about' },
   { label: 'Verticals', href: '#verticals' },
-  { label: 'Council', href: `${CIE_SITE}/council`, external: true },
-  { label: 'Events', href: `${CIE_SITE}/events`, external: true },
-  { label: 'Alumni', href: `${CIE_SITE}/alumni`, external: true },
-  { label: 'Gallery', href: `${CIE_SITE}/gallery`, external: true },
+  { label: 'Journey', href: '#journey' },
+  { label: 'Programs', href: '#programs' },
+  { label: 'Facilities', href: '#facilities' },
   { label: 'Contact', href: '#contact' },
 ];
 
@@ -46,10 +46,10 @@ export interface CieStat {
 }
 
 export const CIE_STATS: CieStat[] = [
-  { value: 733, label: 'Students Engaged', color: '#2563EB', icon: Users },
-  { value: 11, label: 'Events Hosted', color: '#EA580C', icon: Trophy },
-  { value: 36, label: 'Projects Launched', color: '#9333EA', icon: Rocket },
-  { value: 6, label: 'Startup Initiatives', color: '#16A34A', icon: TrendingUp },
+  { value: 450, label: 'Active Builders', color: '#66FF00', icon: Users },
+  { value: 28, label: 'Events Hosted', color: '#66FF00', icon: Trophy },
+  { value: 60, label: 'Projects Shipped', color: '#66FF00', icon: Rocket },
+  { value: 4, label: 'Core Verticals', color: '#66FF00', icon: TrendingUp },
 ];
 
 export interface CieCard {
@@ -61,32 +61,32 @@ export interface CieCard {
 
 export const CIE_ECOSYSTEM: CieCard[] = [
   {
-    title: 'Skill Workshops',
+    title: 'Hackathons',
     description:
-      'Domain-specific, hands-on workshops in tech, design, and business — run by industry experts and CIE teams across five active verticals.',
-    color: '#CA8A04',
-    icon: Lightbulb,
+      'High-intensity 24 to 36 hour build sprints where student teams design, build, and pitch working prototypes under real-world pressure.',
+    color: '#66FF00',
+    icon: Zap,
   },
   {
-    title: 'Competitive Events',
+    title: 'Coding Contests',
     description:
-      'Brand challenges, business competitions, and hackathons that reward real problem-solving, creativity, and execution under pressure.',
-    color: '#DC2626',
+      'Weekly algorithmic rounds, DSA ladders, and campus-wide competitive programming contests that sharpen problem-solving speed and clarity.',
+    color: '#66FF00',
     icon: Trophy,
   },
   {
-    title: 'Summits & Networking',
+    title: 'Projects & Open Source',
     description:
-      'Multi-day entrepreneurship summits with guest speakers, investor panels, and startup showcases — open to all MLRIT students.',
-    color: '#0891B2',
-    icon: Mic,
+      'Long-term student-built tools, AI pipelines, full-stack platforms, WebGL experiments, and campus projects used by real people.',
+    color: '#66FF00',
+    icon: Code2,
   },
   {
-    title: 'Mentorship & Incubation',
+    title: 'Peer Tech Sessions',
     description:
-      'One-on-one guidance from alumni, industry experts, and faculty — from idea-stage to launch-ready, backed by IIC and CIE.',
-    color: '#9333EA',
-    icon: Handshake,
+      'Hands-on workshops and lab walkthroughs led by builders for builders — covering systems, Git workflows, cloud deployment, and creative code.',
+    color: '#66FF00',
+    icon: BookOpen,
   },
 ];
 
@@ -101,39 +101,38 @@ export interface CieStep {
 export const CIE_STEPS: CieStep[] = [
   {
     number: '01',
-    title: 'Ideate',
-    description: 'Explore problems, brainstorm solutions, and validate your idea',
-    color: '#CA8A04',
+    title: 'Learn',
+    description: 'Explore languages, tools, and ideas in hands-on peer sessions',
+    color: '#66FF00',
     icon: Lightbulb,
   },
   {
     number: '02',
     title: 'Build',
-    description: 'Turn your idea into a prototype or MVP with expert guidance',
-    color: '#2563EB',
+    description: 'Turn what you learn into small, working projects with your team',
+    color: '#66FF00',
     icon: PenLine,
   },
   {
     number: '03',
-    title: 'Test & Validate',
-    description: 'Gather user feedback, iterate, and refine your solution',
-    color: '#9333EA',
-    icon: MessageSquare,
+    title: 'Compete',
+    description: 'Test your skills in coding contests, hackathons, and timed rounds',
+    color: '#66FF00',
+    icon: Trophy,
   },
   {
     number: '04',
-    title: 'Launch',
-    description:
-      'Take your product to market with the support, resources, and network to grow',
-    color: '#EA580C',
+    title: 'Ship',
+    description: 'Publish real work — open-source repos, live demos, and products',
+    color: '#66FF00',
     icon: Rocket,
   },
   {
     number: '05',
-    title: 'Scale',
-    description: 'Build traction, access opportunities, and grow your venture sustainably',
-    color: '#0891B2',
-    icon: TrendingUp,
+    title: 'Lead',
+    description: 'Mentor new members and run your own vertical, event, or project',
+    color: '#66FF00',
+    icon: Users,
   },
 ];
 
@@ -147,35 +146,35 @@ export interface CieProgram {
 
 export const CIE_PROGRAMS: CieProgram[] = [
   {
-    title: 'Workshop Carnivals',
-    tag: 'Workshops',
+    title: 'Kernel Rush',
+    tag: 'Hackathon',
     description:
-      'Multi-day, multi-domain skill workshops covering UI/UX, IoT, WordPress, and more — hands-on learning that goes far beyond the classroom.',
-    color: '#CA8A04',
-    icon: BookOpen,
-  },
-  {
-    title: 'Innovation Challenges',
-    tag: 'Challenges',
-    description:
-      'Events like B2B — Business to Brand and Hustle Mania push students to ideate, pitch, and execute under real-world constraints.',
-    color: '#DC2626',
-    icon: Trophy,
-  },
-  {
-    title: 'Hackathons',
-    tag: 'Hackathons',
-    description:
-      'Intensive 24–36 hour sprints like MetaLoop — tackling cutting-edge themes with industry mentors and prize pools up to ₹75,000.',
-    color: '#2563EB',
+      'Our flagship 36-hour campus build marathon where squads ship AI agents, developer tools, creative web apps, and embedded hacks from scratch.',
+    color: '#66FF00',
     icon: Zap,
   },
   {
-    title: 'E-Summits',
-    tag: 'Summits',
+    title: 'BitCraft',
+    tag: 'Contest',
     description:
-      'The Equinox E-Summit brings together student innovators, startup founders, and investors for 3 days of talks, pitches, and networking.',
-    color: '#0891B2',
+      'A timed algorithmic showdown with graded problem sets — from warm-up graphs to dynamic-programming tie-breakers.',
+    color: '#66FF00',
+    icon: Trophy,
+  },
+  {
+    title: 'Shader & Three.js Lab',
+    tag: 'Workshop',
+    description:
+      'A weekend workshop on WebGL pipelines, Three.js scenes, custom shaders, and interactive motion in the browser.',
+    color: '#66FF00',
+    icon: BookOpen,
+  },
+  {
+    title: 'Runtime Zero',
+    tag: 'Summit',
+    description:
+      'Our annual builder showcase with student demos, alumni talks, live code teardowns, and lightning pitches.',
+    color: '#66FF00',
     icon: Mic,
   },
 ];
@@ -188,62 +187,55 @@ export interface CieFacility {
 
 export const CIE_FACILITIES: CieFacility[] = [
   {
-    title: 'Innovation Labs',
+    title: 'CC-LAB-01 Coding Lab',
     description:
-      'High-performance workstations with NVIDIA GPUs for development, design, and rapid prototyping.',
-    icon: Lightbulb,
+      'Our dedicated lab with high-performance workstations for development, design, and late-night build sessions.',
+    icon: Monitor,
   },
   {
-    title: 'Mentorship',
+    title: 'Peer Mentorship',
     description:
-      'Industry experts and alumni guiding startups through product, business strategy, and fundraising.',
+      'Seniors and alumni guide you through code reviews, project ideas, interview prep, and career paths.',
     icon: Handshake,
   },
   {
-    title: 'Investor Network',
+    title: 'Open-Source Hub',
     description:
-      'Curated introductions to angel investors and VCs with access to pitch events across Hyderabad.',
-    icon: TrendingUp,
+      'Shared repositories, starter templates, and team projects where every member can contribute from day one.',
+    icon: Code2,
   },
   {
-    title: 'Co-Working Space',
+    title: 'Contest Practice',
     description:
-      'Dedicated startup bays and flex desks with 24/7 member access and a professional environment.',
-    icon: Layers,
+      'Curated DSA ladders, weekly contests, and ICPC-style practice rounds to sharpen your problem solving.',
+    icon: Cpu,
   },
   {
     title: 'Maker Space',
     description:
-      '3D printers, laser cutters, CNC routers, soldering benches and full electronics fabrication tools.',
+      'Hardware benches with microcontrollers, sensors, and soldering tools for IoT and embedded builds.',
     icon: Printer,
   },
   {
     title: 'Event Auditorium',
     description:
-      '300-seat venue with full AV, live-streaming setup, and breakout rooms for every event format.',
+      'A 300-seat venue with full AV and live-streaming setup for hackathons, summits, and demo days.',
     icon: Calendar,
   },
 ];
 
+export const CLUB = {
+  name: 'CODE CLUB // MLRIT',
+  wordmark: 'CODE',
+  tagline: 'Where curiosity compiles into reality.',
+  email: 'codeclub@mlrit.ac.in',
+  address: 'MLRIT, Dundigal Police Station Road,\nHyderabad, Telangana 500043',
+  joinHref: 'mailto:codeclub@mlrit.ac.in',
+};
+
 export const CIE_FOOTER_SOCIALS = [
-  {
-    label: 'Instagram',
-    href: 'https://www.instagram.com/mlritcie/',
-    tint: '#E1306C',
-  },
-  {
-    label: 'LinkedIn',
-    href: 'https://www.linkedin.com/in/cie-center-for-innovation-and-entrepreneurship-mlrit-935971291/',
-    tint: '#0A66C2',
-  },
-  {
-    label: 'YouTube',
-    href: 'https://www.youtube.com/@mlritcie',
-    tint: '#FF0000',
-  },
-  {
-    label: 'X (Twitter)',
-    href: 'https://x.com/ciemlrit?s=20',
-    tint: '#CCCCCC',
-  },
+  { label: 'GitHub', href: 'https://github.com/' },
+  { label: 'Instagram', href: 'https://instagram.com/' },
+  { label: 'LinkedIn', href: 'https://linkedin.com/' },
+  { label: 'X / Twitter', href: 'https://x.com/' },
 ];

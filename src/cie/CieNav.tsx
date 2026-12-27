@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CIE_NAV, type CieLink } from '../data/cieData';
+import { CLUB, CIE_NAV, type CieLink } from '../data/cieData';
 import { scrollToHash } from './scrollToHash';
 
 // In-page sections that map to a nav item (used for the active pill dot).
 const SPY: { id: string; label: string }[] = [
   { id: 'about', label: 'About' },
   { id: 'verticals', label: 'Verticals' },
+  { id: 'journey', label: 'Journey' },
+  { id: 'programs', label: 'Programs' },
+  { id: 'facilities', label: 'Facilities' },
   { id: 'contact', label: 'Contact' },
 ];
 
@@ -61,7 +64,7 @@ export function CieNav() {
           <a
             href="#top"
             className="cie-nav-logo"
-            aria-label="CIE — home"
+            aria-label="CODE Club — home"
             onClick={(event) => {
               event.preventDefault();
               setOpen(false);
@@ -69,7 +72,8 @@ export function CieNav() {
             }}
           >
             <span className="cie-wordmark cie-wordmark-nav">
-              CIE<i>.</i>
+              {CLUB.wordmark}
+              <i>.</i>
             </span>
           </a>
 
@@ -138,8 +142,8 @@ export function CieNav() {
               ))}
             </div>
             <div className="cie-drawer-foot">
-              <p className="cie-drawer-title">Centre for Innovation &amp; Entrepreneurship</p>
-              <p className="cie-drawer-sub">MLRIT, Dundigal, Hyderabad, Telangana 500043</p>
+              <p className="cie-drawer-title">CODE CLUB // MLRIT</p>
+              <p className="cie-drawer-sub">{CLUB.address.replace('\n', ' ')}</p>
             </div>
           </motion.div>
         )}

@@ -7,8 +7,8 @@ import {
   CIE_ECOSYSTEM,
   CIE_FACILITIES,
   CIE_PROGRAMS,
-  CIE_SITE,
   CIE_STATS,
+  CLUB,
   CIE_STEPS,
   type CieStat,
 } from '../data/cieData';
@@ -72,7 +72,7 @@ function StatCard({ stat, index }: { stat: CieStat; index: number }) {
 
 export function CieStats() {
   return (
-    <section className="cie-section cie-stats" aria-label="CIE in numbers">
+    <section className="cie-section cie-stats" aria-label="CODE Club in numbers">
       <div className="cie-container">
         <div className="cie-stats-grid">
           {CIE_STATS.map((stat, index) => (
@@ -93,13 +93,13 @@ export function CiePurpose() {
         <Reveal>
           <div className="cie-purpose-head">
             <span className="cie-tag">Our Purpose</span>
-            <h2 className="cie-h2">Built on Vision, Driven by Mission</h2>
+            <h2 className="cie-h2">Built on Code, Driven by Curiosity</h2>
             <p className="cie-lead">
-              Every idea starts somewhere — a problem you notice, a conversation with friends,
-              or simply the thought: <em>“What if we tried this?”</em> CIE is a student-driven
-              community of builders, designers, writers, and first-time founders who learn by
-              doing. You don't have to be an expert to be part of it — you just have to be
-              willing to start.
+              Every great idea starts somewhere — a single line of code, a late-night bug you
+              can't stop thinking about, or simply the thought:{' '}
+              <em>“What if we built this ourselves?”</em> CODE Club is a student-driven community
+              of developers, designers, and first-time builders who learn by doing. You don't have
+              to be an expert to be part of it — you just have to be willing to start.
             </p>
           </div>
         </Reveal>
@@ -111,10 +111,10 @@ export function CiePurpose() {
               <h3>Our Vision</h3>
               <p>
                 We want to build a culture where students are comfortable asking questions,
-                exploring ideas, and taking the first step towards building something of their
-                own. We want students to leave CIE with more than certificates or event memories
-                — with experiences, skills, friendships, confidence, and the belief that they
-                can build something meaningful.
+                writing their first line, breaking things, and shipping their first project. We
+                want students to leave CODE Club with more than certificates or event memories —
+                with real skills, working projects, teammates, confidence, and the belief that
+                they can build something meaningful.
               </p>
             </div>
           </Reveal>
@@ -124,10 +124,10 @@ export function CiePurpose() {
               <h3>Our Mission</h3>
               <p>
                 Our mission is to create opportunities for students to learn through experience
-                — working on projects, workshops, products, events, and real responsibility
-                across different teams. CIE is a place to try things. Some ideas will work, some
-                will not, but every attempt should teach us something. That is the kind of
-                learning environment we want to build.
+                — hackathons, coding contests, open-source projects, workshops, and real
+                responsibility across teams. CODE Club is a place to try things. Some builds will
+                work, some will not, but every attempt should teach us something. That is the kind
+                of learning environment we want to build.
               </p>
             </div>
           </Reveal>
@@ -146,12 +146,12 @@ export function CieEcosystem() {
         <Reveal>
           <div className="cie-center-head">
             <span className="cie-tag">What We Do</span>
-            <h2 className="cie-h2">The Innovation Ecosystem</h2>
+            <h2 className="cie-h2">The CODE Ecosystem</h2>
             <p className="cie-lead cie-muted">
-              Good ideas rarely grow alone — they grow through conversations, feedback, teamwork,
-              and people willing to help. At CIE, most of the learning happens through doing:
-              microprojects, product development, workshops, hackathons, entrepreneurship, and
-              media, across five active verticals that bring different skills together.
+              Good ideas rarely grow alone — they grow through conversations, code reviews,
+              teamwork, and people willing to help. At CODE Club, most of the learning happens
+              through doing: hackathons, coding contests, open-source projects, and peer tech
+              sessions, across four active verticals that bring different skills together.
             </p>
           </div>
         </Reveal>
@@ -189,7 +189,7 @@ export function CieJourney() {
   };
 
   return (
-    <section className="cie-section cie-journey">
+    <section id="journey" className="cie-section cie-journey">
       <div className="cie-journey-blob left" aria-hidden="true" />
       <div className="cie-journey-blob right" aria-hidden="true" />
       <div className="cie-journey-dots left" aria-hidden="true" />
@@ -199,11 +199,11 @@ export function CieJourney() {
         <Reveal>
           <div className="cie-center-head cie-journey-head">
             <span className="cie-tag">Your Journey</span>
-            <h2 className="cie-h2">Startup Journey Timeline</h2>
+            <h2 className="cie-h2">Builder Journey Timeline</h2>
             <p className="cie-lead cie-muted">
-              There's no fixed journey at CIE. Most start with curiosity — you explore, find
-              people to work with, try building something, make mistakes, and improve. Over
-              time, that curiosity turns into bigger responsibilities and real ventures.
+              There's no fixed path at CODE Club. Most start with curiosity — you join a session,
+              find people to build with, write your first project, make mistakes, and improve.
+              Over time, that curiosity turns into real skills, shipped work, and leadership.
             </p>
           </div>
         </Reveal>
@@ -262,16 +262,18 @@ export function CiePrograms() {
               <span className="cie-tag">Programs</span>
               <h2 className="cie-h2">Featured Programs</h2>
               <p className="cie-split-p">
-                Ideas matter, but what we do with them matters more. A simple idea can become a
-                microproject, a project can grow into a product, and not everything works on the
-                first attempt — that's part of the process.
+                Ideas matter, but what we build with them matters more. A small script can become
+                a tool, a tool can grow into a product, and not everything works on the first
+                attempt — that's part of the process.
               </p>
             </div>
             <a
               className="cie-btn-outline"
-              href={`${CIE_SITE}/verticals`}
-              target="_blank"
-              rel="noreferrer"
+              href="#verticals"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToHash('#verticals');
+              }}
             >
               All Programs <ArrowRight size={16} />
             </a>
@@ -318,16 +320,19 @@ export function CieFacilities() {
               <span className="cie-tag">Infrastructure</span>
               <h2 className="cie-h2">What We Have for You</h2>
               <p className="cie-split-p cie-split-p-small">
-                World-class spaces, tools, and networks — all free for MLRIT students.
+                Spaces, tools, and people that help every MLRIT student build — all free for
+                CODE Club members.
               </p>
             </div>
             <a
               className="cie-btn-outline"
-              href={`${CIE_SITE}/about#facilities`}
-              target="_blank"
-              rel="noreferrer"
+              href="#contact"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToHash('#contact');
+              }}
             >
-              All Facilities <ArrowRight size={16} />
+              Get in Touch <ArrowRight size={16} />
             </a>
           </div>
         </Reveal>
@@ -420,20 +425,20 @@ export function CieCta() {
           <div className="cie-cta-inner">
             <span className="cie-tag cie-tag-cta">
               <span className="cie-pulse-dot" />
-              CIE · MLRIT
+              CODE CLUB · MLRIT
             </span>
             <h2 className="cie-cta-h2">
               Ready to Build <span className="cie-highlight">the Future?</span>
             </h2>
             <p className="cie-cta-sub">
-              <span>Think Bold. Build Fearlessly. Lead with Purpose.</span>
+              <span>Think Bold. Build Fearlessly. Ship Together.</span>
             </p>
             <p className="cie-cta-p">
-              Every project you see today once started as an unfinished idea, and every skilled
-              founder was once a beginner. Whether you want to build your first project, learn
-              how events are organised, or you simply haven't found your thing yet — CIE gives
-              you a space to start, learn, and build alongside 500+ students figuring it out
-              together.
+              Every project you see today once started as an unfinished idea, and every great
+              developer was once a beginner. Whether you want to write your first line of code,
+              win your first contest, or you simply haven't found your thing yet — CODE Club
+              gives you a space to start, learn, and build alongside 450+ students figuring it
+              out together.
             </p>
             <div className="cie-cta-btns">
               <a
@@ -446,13 +451,8 @@ export function CieCta() {
               >
                 Explore Verticals <ChevronRight size={18} />
               </a>
-              <a
-                className="cie-cta-btn"
-                href={`${CIE_SITE}/contact`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Get in Touch <ChevronRight size={18} />
+              <a className="cie-cta-btn" href={CLUB.joinHref}>
+                Join CODE Club <ChevronRight size={18} />
               </a>
             </div>
           </div>

@@ -22,14 +22,15 @@ interface SiteViewProps {
   onToggleSound: () => void;
 }
 
-// Final website view: a replica of https://mlritcie.in/ in the CODE Club palette.
+// Final website view: the CODE Club site, built with the layout, copy flow and
+// design rules of https://mlritcie.in/ in the CODE Club palette.
 export function SiteView({ onReturnToRoom }: SiteViewProps) {
   const [showTop, setShowTop] = useState(false);
 
   useEffect(() => {
     window.scrollTo(0, 0);
     const previousTitle = document.title;
-    document.title = 'MLRIT CIE — Centre for Innovation & Entrepreneurship';
+    document.title = 'CODE CLUB // MLRIT — Where curiosity compiles into reality';
 
     const lenis = new Lenis({
       duration: 1.05,

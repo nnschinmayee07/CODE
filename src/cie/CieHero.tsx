@@ -17,7 +17,7 @@ const DOTS = Array.from({ length: 9 });
 export function CieHero() {
   return (
     <section id="top" className="cie-hero">
-      {/* Decorative rings, triangles, noise and "CIE" watermark */}
+      {/* Decorative rings, triangles, noise and "CODE" watermark */}
       <div className="cie-hero-noise" aria-hidden="true" />
       <svg
         aria-hidden="true"
@@ -58,7 +58,7 @@ export function CieHero() {
       </svg>
       <div className="cie-hero-dots" aria-hidden="true" />
       <div className="cie-hero-watermark" aria-hidden="true">
-        CIE
+        CODE
       </div>
 
       <div className="cie-hero-main">
@@ -70,9 +70,9 @@ export function CieHero() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, ease: EASE }}
               >
-                <span>IDEATE</span>
+                <span>LEARN</span>
                 <span className="cie-hero-outline">BUILD</span>
-                <span className="cie-hero-innovate">INNOVATE</span>
+                <span className="cie-hero-innovate">SHIP</span>
               </motion.h1>
 
               <motion.p
@@ -81,7 +81,7 @@ export function CieHero() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.7, delay: 0.18, ease: EASE }}
               >
-                — where ideas become real ventures
+                — where curiosity compiles into reality
               </motion.p>
 
               <motion.p
@@ -90,8 +90,9 @@ export function CieHero() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.28, ease: EASE }}
               >
-                A place where students come together to explore ideas, build projects, learn
-                new skills, and turn their curiosity into something real.
+                CODE Club is the student-driven coding community at MLRIT — a place where
+                students come together to explore ideas, build projects, learn new skills, and
+                turn their curiosity into working software.
               </motion.p>
 
               <motion.p
@@ -100,7 +101,7 @@ export function CieHero() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.36, ease: EASE }}
               >
-                At CIE, you don't need to have everything figured out before you begin. You
+                At CODE Club, you don't need to have everything figured out before you begin. You
                 just need an idea, an interest, or the willingness to learn.
               </motion.p>
 
@@ -142,9 +143,9 @@ export function CieHero() {
                 transition={{ duration: 0.8, delay: 0.35, ease: EASE }}
               >
                 <div className="cie-polaroid-frame">
-                  <img src="/cie/innovation-challenge.webp" alt="Innovation Challenge" loading="lazy" />
+                  <img src="/club/hackathon-floor.jpg" alt="Students building at a CODE Club hackathon" loading="lazy" />
                   <div className="cie-polaroid-shade" />
-                  <span className="cie-polaroid-label">INNOVATION LAB</span>
+                  <span className="cie-polaroid-label">HACKATHON FLOOR</span>
                 </div>
                 <p className="cie-polaroid-caption">build &amp; create ✦</p>
               </motion.div>
@@ -156,9 +157,9 @@ export function CieHero() {
                 transition={{ duration: 0.8, delay: 0.5, ease: EASE }}
               >
                 <div className="cie-polaroid-frame">
-                  <img src="/cie/startup-lab.jpg" alt="Startup Lab" loading="lazy" />
+                  <img src="/club/workstation.jpg" alt="A CODE Club workstation at night" loading="lazy" />
                   <div className="cie-polaroid-shade" />
-                  <span className="cie-polaroid-label">STARTUP LAB</span>
+                  <span className="cie-polaroid-label">CC-LAB-01</span>
                 </div>
                 <p className="cie-polaroid-caption">hackathon ★</p>
               </motion.div>
@@ -170,7 +171,7 @@ export function CieHero() {
                 transition={{ duration: 0.8, delay: 0.65, ease: EASE }}
               >
                 <div className="cie-polaroid-frame plain">
-                  <img src="/cie/innovation-challenge-group.jpg" alt="Innovation Challenge" loading="lazy" />
+                  <img src="/club/demo-day.jpg" alt="CODE Club members at demo day" loading="lazy" />
                 </div>
               </motion.div>
 
